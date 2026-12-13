@@ -1833,11 +1833,13 @@ complete documentation and a verified release process.
 
 [x] Phase 3 local startup correction. Added npm run dev and verified existing-server detection with npm.cmd in Windows PowerShell. See PROJECT_STATUS.md for the browser regression.
 
+[x] Development snapshot pushed to main and verified against GitHub. See PROJECT_STATUS.md.
+
 [x] Local npm gate and public market read smoke checks. See PROJECT_STATUS.md for evidence by phase.
 
 [-] Wallet, security, accessibility and handover review continue.
 
-[!] Funded devnet approval, Docker build, authorised hosting and release verification remain open. GitHub origin is configured. No release push yet.
+[!] Funded devnet approval, Docker build, authorised hosting and release verification remain open. The development snapshot is on GitHub.
 
 [x] Guide routing and local saved workspace. All six actions reached the expected login destination. Activity filtering, devnet reference lookup contracts and read-only treasury history passed local checks. See PROJECT_STATUS.md.
 

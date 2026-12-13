@@ -1,7 +1,10 @@
 # MOSAIC project status
-Updated 13 December 2026 · Windows x64 · main · local working tree, no release commit.
+Updated 13 December 2026 · Windows x64 · main · development snapshot on GitHub.
 
-**In progress. Release blocked.** Production deployment and publication have not occurred. The original intake template is preserved below for reference only. This register supersedes its default values.
+**In progress. Release blocked.** Production deployment and release remain open. The original intake template is preserved below for reference only. This register supersedes its default values.
+
+## GitHub verification
+A clean copy passed npm ci and npm run gate with 3 unit tests, 15 integration tests, 1 browser test and a production build. Lint reported 3 warnings. The credential pattern scan covered 90 files and npm audit found zero vulnerabilities. GitHub required SHA-256. The converted commit matched the working files and git fsck passed.
 
 ## Workspace revision
 Local navigation completed and verified. The original guide described four workflows but only linked to authentication. Added tab routing and isolated preview storage. Initial browser gate passed. Three Activity tests and four history tests passed. Live mainnet history returned three finalized entries with net SOL changes. The local gate passed with 3 unit, 15 integration and one two-account browser journey. Playwright verified signup intent, single-group settings routing, expense splits, settlement, filtered export link, accessibility scans and six widths. Public guide actions from localhost:3001 reached all six expected login tabs on 127.0.0.1:3002 in Chrome. Both health endpoints returned HTTP 200. Saved workspace uses a fresh data-preview volume. No old records were migrated. Restart persistence and recovery from the old checkpoint remain unverified. No funded wallet transfer, release or cloud deployment occurred.
@@ -12,7 +15,7 @@ Phase | Status | Evidence
 0 Workspace | Completed and verified | Isolated Git root, runtime and access inventory below
 1 Product | In progress | Desk research and scope in docs/product-*.md. Interviews and name clearance open
 2 Architecture | In progress | Decisions and service contracts documented. Formal threat review open
-3 Environment | In progress | npm ci, local server, build and test server. Lock present, commit held for release
+3 Environment | In progress | npm ci, local server, build and test server. Clean install from the committed lockfile passed
 4 Interface | In progress | CSS sculpture, responsive screens and axe tested. Physical devices and full design review open
 5 Database | In progress | PGlite migrations 001 and 002, isolation, session and invitation tests. Owner, Treasurer, Member and Viewer restrictions exercised
 6 Ledger | In progress | Expense, reporting, approval, settlement, receipt and export journeys passed. Approval reversal and archive verified
@@ -23,7 +26,7 @@ Phase | Status | Evidence
 11 Assurance | In progress | Audit, lint, axe and credential patterns checked. Independent security and performance review open
 12 Testing | In progress | Local evidence below. External gates open
 13 Packaging | Blocked | Dockerfile, Compose and runbook prepared. No Docker or authorised host
-14 GitHub | Blocked | Remote verified by read-only query. No branch heads returned. No staging until gates pass
+14 GitHub | Completed and verified | GitHub main matched the [development commit](https://github.com/dilly26/MOSAIC/commit/111dd33593bfa759ee0aa61d286f6234978368ce75956099a97042bcbfa080aa) after the initial push.
 15 Handover | In progress | README and technical docs present. Funded verification footage and final demo outstanding
 16 Launch | Blocked | No host, URL, HTTPS, rollback or live smoke evidence
 
