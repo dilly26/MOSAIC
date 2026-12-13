@@ -1,0 +1,15 @@
+services:
+  mosaic:
+    build: .
+    environment:
+      APP_URL: ${APP_URL:?Supply the external HTTPS origin}
+      COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
+      SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.devnet.solana.com}
+      MAINNET_RPC_URL: ${MAINNET_RPC_URL:-https://api.mainnet-beta.solana.com}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ledger:/app/data
+    restart: unless-stopped
+volumes:
+  ledger: {}

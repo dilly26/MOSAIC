@@ -1,0 +1,16 @@
+.env*
+!.env.example
+node_modules/
+dist/
+data/
+coverage/
+test-results/
+*.log
+*.key
+*.pem
+*.tsbuildinfo
+.DS_Store
+web/.next/
+web/out/
+
+data-preview/

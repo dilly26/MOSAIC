@@ -1,0 +1,13 @@
+create table if not exists users(id uuid primary key default gen_random_uuid(), name text unique not null, password text not null);
+create table if not exists sessions(hash text primary key, uid uuid not null references users, expires timestamptz not null default now()+interval '7 days');
+create table if not exists groups(id uuid primary key default gen_random_uuid(), name text not null, currency text not null check(currency in ('USD','GBP','EUR','INR')), goal numeric(20,0) not null check(goal>0), due date, wallet text not null, archived boolean not null default false);
+create table if not exists members(gid uuid references groups, uid uuid references users, role text not null check(role in ('Owner','Treasurer','Member','Viewer')), primary key(gid,uid));
+create unique index if not exists one_owner on members(gid) where role='Owner';
+create table if not exists invites(id uuid primary key default gen_random_uuid(), gid uuid not null references groups, hash text unique not null, role text not null check(role in ('Viewer','Member','Treasurer')), expires timestamptz not null default now()+interval '1 day');
+create table if not exists events(id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, gid uuid not null, actor uuid not null, kind text not null, note text not null, amount numeric(24,0) not null check(amount>=0), parent uuid, details jsonb not null, signature text unique, created timestamptz not null default clock_timestamp(), unique(gid,id), foreign key(gid,actor) references members, foreign key(gid,parent) references events(gid,id));
+create unique index if not exists one_resolution on events(parent) where kind in ('Approved','Rejected','Payment confirmed','Reversal');
+create unique index if not exists reference_once on events((details->>'reference')) where kind='SOL request';
+create unique index if not exists one_credit on events((details->>'request')) where kind='Approved';
+create or replace function immutable_event() returns trigger language plpgsql as $$begin raise exception 'Append only'; end;$$;
+drop trigger if exists preserve on events;
+create trigger preserve before update or delete on events for each row execute function immutable_event();

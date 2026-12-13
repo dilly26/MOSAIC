@@ -1,0 +1,2 @@
+# Release blockers
+No live funded devnet transfer or physical wallet approval has been verified. SOL only for test payments. No mainnet payments. Public provider quotas can interrupt read-only displays. No production host or container execution verified. The embedded database requires a single process. Large groups need pagination and load testing. Account recovery, member removal and automated deletion are absent. Independent security review, device testing, backup rehearsal, full release media and hosted workflow results remain open.

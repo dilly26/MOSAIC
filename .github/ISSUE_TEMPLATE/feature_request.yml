@@ -1,0 +1,10 @@
+name: Feature request
+description: Describe a group finance need
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: Problem and desired result
+      description: Omit all passwords, keys, private records, addresses and invite codes.
+    validations:
+      required: true

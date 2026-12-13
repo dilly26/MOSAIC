@@ -1,0 +1,4 @@
+# Reading the treasury
+The owner may set one read-only Solana mainnet address. Finalized RPC reads cover native SOL and standard token program accounts for [USDC](https://solana.com/developers/docs/tokens/basics/create-mint). Other assets are excluded. Never add devnet balances to this view.
+
+Reference USD prices are rounded to eight decimal places, then multiplied by integer balances using BigInt and truncated to cents. Allocation percentages use only priced assets. Price observations over five minutes old are marked stale. The interactive trace uses provider timestamps and offers keyboard exploration. Historical samples use every 24th point plus the latest, with actual timestamps. Pool IDs, addresses and USDC mint relationships must agree. Reserves are reported for up to six distinct pools without summing them. They cannot predict execution prices.

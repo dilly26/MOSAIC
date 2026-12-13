@@ -1,0 +1,13 @@
+*
+!package*.json
+!src/**
+!scripts/**
+!tests/**
+!public/**
+!migrations/**
+!tsconfig.json
+!playwright.config.ts
+!web/
+!web/components/**
+!web/pages/**
+!web/next.config.mjs
