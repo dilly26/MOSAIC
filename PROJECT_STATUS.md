@@ -1,13 +1,63 @@
 # MOSAIC project status
-Updated 13 December 2026 · Windows x64 · main · development snapshot on GitHub.
+Updated 15 December 2026 · Windows x64 · main · development snapshot on GitHub.
 
 **In progress. Release blocked.** Production deployment and release remain open. The original intake template is preserved below for reference only. This register supersedes its default values.
+
+## 15 December 2026 verification
+The fresh source copy passed npm ci and the live-read gate. File hashes matched the working sources before this documentation update. The gate checked 115 files, lint and formatting on 43 files, strict types, 7 unit tests, 29 integration tests, the production build and 4 Chrome tests. The five lint warnings were resolved. There were 95 informational suggestions. The live script reported two assets, 169 observations, 20 pools and successful mainnet and devnet reads. npm audit reported zero known vulnerabilities.
+
+Added a production-only trusted proxy option and tested direct, trusted, malformed and multiple addresses. The Oracle deployment guide is ready for private rehearsal. The host, container and public URL remain unverified. An isolated request for 0.001 devnet SOL and a genesis check succeeded. The free RPC faucet returned HTTP 410. No transfer was signed or credited. A funded devnet wallet test remains required.
+
+The new silent walkthrough played in Chrome at 1600 × 900 for 131.72 seconds. Fourteen sampled frames covered the group, approval, expense, record check, market data and test payment form. Timed narration and captions were prepared separately. No voice track was generated. The owner will handle hosting and video publication. No release push or public launch is recorded here.
+
+## Local demo on 13 December 2026
+Created a separate sample trip on port 3003 via signup, one-time invitation, reporting and approval. Two fresh Chrome logins reached all six guide destinations at 1440 and 360 pixels respectively. Confirmed USD 300 received and USD 900 remaining, approval controls restricted to the owner in this pair, three expense categories in downloaded CSV and print handler invocation. A repeat setup refused to overwrite the ignored login file. No wallet was attached and no SOL was sent.
+
+The signed-in owner’s “Try a test payment” link opened the recipient field on port 3003. Rechecked both logins after the build. The isolated browser test verified focus and QR generation. Local gate passed with 104 files inspected, 5 unit tests, 21 integration tests, a production build and 3 Chrome journeys. The login file is plaintext for local testing only and excluded by Git and Docker. No cloud or GitHub publication in this step.
+
+## Signup revision on 13 December 2026
+The short username placeholder and error-only password guidance passed Chrome tests. Captured 360 px and 1440 px signup screens and reviewed the mobile layout. Removed the duplicate footer name. The first build failed on a TypeScript annotation outside the Next app directory. Sharing the same regular expression without that annotation fixed compilation. The gate passed with 6 unit, 21 integration and 4 browser tests and a production build. The refreshed server on 3003 returned HTTP 200 for recovery and both saved accounts reached all six guide destinations after restart.
+
+## Demo and wallet review on 13 December 2026
+Both existing accounts reached all six sections. The saved demo had changed to USD 450 approved against USD 1,200 and a USD 75 owner report without another active reviewer. No demo roles, invites or ledger entries were changed during this review. Fixed truncated progress, repeated Overview controls, missing reviewer guidance and adjacent treasury links. The daily list now groups actual observations by UTC date. Live read checks returned two spot prices, 169 historical observations, 20 pool records and successful mainnet and devnet balance reads.
+
+An isolated Chrome wallet fixture checked exclusive selection, receiving-account protection, account change during preparation, disconnect and request expiry. No signature or transfer was made. A mobile screenshot showed the test request form reopening after creation. Clearing the guide fragment and grouping the two request forms passed the final build and gate with 6 unit, 24 integration and 4 browser tests.
+
+The saved server ignored console shutdown. An isolated copy reopened with the demo history before stopping the idle process and restarting on port 3003. Health returned HTTP 200. Chrome verified both logins and all six destinations again, 37.5% progress, owner reviewer guidance, CSV content, print invocation and the live slider at both ends with eight distinct UTC dates across the rolling week. The group has no attached wallet. Physical wallet signing and funded settlement remain unverified.
+
+## QR and goal update
+The first full gate passed after adding local image and camera decoding. Chrome accepted the generated request QR, rejected a changed amount and an unrelated URL, and stopped a simulated video track after decoding. The isolated owner changed a USD 100 goal to USD 275.75 and reopened the saved setting. Removed goal comparisons from Treasury. The existing demo group was left intact. npm audit returned zero vulnerabilities. Mobile camera denial and local reload checks pending.
+
+Final scanner checks passed with 34 tests. The mobile member could load an image after denying camera access. The saved app returned HTTP 200 and both accounts reached all guide sections. Owner scans in Settings and Contributions showed the address for review and were cancelled without saving. No physical camera or signed payment was used.
+
+## Workspace language and balances
+Replaced the signed balance explanation with To pay and To receive, moved the member chart into an optional breakdown, and combined duplicate settled states. Simplified group navigation, activity filters, guide and wallet history. The production build and 34 automated tests passed, including both payment directions. Reviewed the mobile Expenses screenshot. Both saved accounts reached all six sections and showed All settled with a settlement in Activity. No saved transaction or goal was changed during testing.
+
+## Optional goals
+The demo creation script previously supplied USD 1,200 and the original schema required a positive goal. Migration 006 allows an unset goal. The production build and 34 tests passed. Port 3003 returned HTTP 200 after restart. Cleared only the saved sample trip goal through owner Settings. All previous CSV rows remained intact. Owner and member both saw USD 450.00 Received and USD 164.00 Paid without a target, percentage or remaining amount. Unsettled amounts stay labeled Pending.
+
+## Expense summary
+Removed both settled messages and added a total, optional category breakdown and filtered activity link. Empty charts and unused payment controls stay hidden. The production build and 35 tests passed, including pending and completed payment states. Reviewed the 360 px expense summary screenshot. After a graceful restart, port 3003 returned HTTP 200. Both demo accounts saw USD 164.00 and opened three expense records via View expenses. No financial entries were changed.
+
+## Record verification and transaction visibility
+Saved workspace follow-up on 14 December. After a graceful restart on port 3003, a separate Node health request returned ok. The Owner reached all guide destinations, decoded address QR images without saving, checked a signed manual file, exported CSV and exercised print and the price slider. The second saved login now has Viewer access. A smoke script expecting Member navigation timed out, then a role-specific Chrome run confirmed all seven links led to read-only Activity at 360 pixels without export or payment actions. Roles were preserved. The repository URL responded HTTP 200 anonymously for the existing snapshot. No new commit was published.
+
+14 December 2026. Completed and verified locally. Reviewed 20 supplied URLs including two service endpoints. Updated setup and integration guidance and captured four current screenshots from isolated browser tests. Recorded a separate 55-second local walkthrough at 1366 × 820 using an in-memory demo. No video was uploaded. Clarified that pool figures cover both assets. The live browser test checks individual Solana pool URL format and uniqueness, without assuming external pages will always be available.
+
+The live-read gate passed 6 unit, 29 integration and 4 Chrome tests, formatting, type checks and the build. Lint reported five warnings. The provider check returned two spot prices, 169 observations, 20 pools and successful mainnet and devnet balance queries. npm audit reported zero known vulnerabilities. This did not test funded transfers, production hosting or public release.
+
+The first local gate passed with the read-only Viewer role, restricted exports, authenticated PNG records and repeat scan checks. Chrome tested file exchange between two users, modified bytes, stale member forms and server-side denial of restricted downloads. Provider tests exercised transfer evidence and price observation windows with fixtures. No funded transfer or release was performed.
 
 ## GitHub verification
 A clean copy passed npm ci and npm run gate with 3 unit tests, 15 integration tests, 1 browser test and a production build. Lint reported 3 warnings. The credential pattern scan covered 90 files and npm audit found zero vulnerabilities. GitHub required SHA-256. The converted commit matched the working files and git fsck passed.
 
 ## Workspace revision
 Local navigation completed and verified. The original guide described four workflows but only linked to authentication. Added tab routing and isolated preview storage. Initial browser gate passed. Three Activity tests and four history tests passed. Live mainnet history returned three finalized entries with net SOL changes. The local gate passed with 3 unit, 15 integration and one two-account browser journey. Playwright verified signup intent, single-group settings routing, expense splits, settlement, filtered export link, accessibility scans and six widths. Public guide actions from localhost:3001 reached all six expected login tabs on 127.0.0.1:3002 in Chrome. Both health endpoints returned HTTP 200. Saved workspace uses a fresh data-preview volume. No old records were migrated. Restart persistence and recovery from the old checkpoint remain unverified. No funded wallet transfer, release or cloud deployment occurred.
+
+## Current workspace checks
+13 December 2026 · Local workspace on 127.0.0.1:3003 with a separate data-local database. Headless Chrome followed all six localhost:3001 guide task links to HTTP 200 login destinations and selected Treasury. Local health responded 200. The final npm run gate passed lint, formatting, typecheck, 5 unit tests, 21 integration tests, production build and 3 browser journeys covering routing, recovery and the two-account group workflow. npm audit reported zero known vulnerabilities. Separate authentication tests for encrypted data and archives passed. A temporary, isolated database survived clean restart and restore. Earlier volumes remain separate and unrecovered.
+
+New records use AES-256-GCM for group names, wallet addresses, private ledger payloads and images. Metadata, amounts, historic records and exported files are outside this protection. Local workflows require manual execution and there is no local Dependabot schedule. No hosted settings were verified. Concurrent staged changes were observed. These results refer to the working tree only. Live wallet approval, production TLS, disk encryption, deployment, and publication of this revision remain open.
 
 ## Phase progress
 Phase | Status | Evidence

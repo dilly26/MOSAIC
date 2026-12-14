@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decimal, type Entry } from "../lib/money.ts";
+import { decimal, type Entry, recordKinds } from "../lib/money.ts";
 import type { Workspace } from "./groups.ts";
 
 export const h = (s: unknown) =>
@@ -48,7 +48,7 @@ function describe(w: Workspace) {
 			case "Approved":
 			case "Rejected":
 			case "Settlement":
-				return "Off-chain";
+				return "Manual payment";
 			case "Reversal":
 				return "Correction";
 			default:
@@ -62,7 +62,6 @@ function describe(w: Workspace) {
 				return [
 					d.category,
 					d.date,
-					`Paid by ${name(e.actor)}`,
 					...w.members
 						.filter((m) => Object.hasOwn(d, m.id))
 						.map(
@@ -71,16 +70,16 @@ function describe(w: Workspace) {
 						),
 				].join(" · ");
 			case "Settlement":
-				return `${name(d.from)} paid ${name(d.to)}`;
+				return `${name(d.from)} → ${name(d.to)}`;
 			case "Reported":
-				return `Reported by ${name(e.actor)} · ${d.method || "Off-chain"}`;
+				return `Reported by ${name(e.actor)} · ${d.method || "Manual payment"}`;
 			case "Approved":
 			case "Rejected":
 				return `Reported by ${name(d.member)} · ${d.method} · Reviewed by ${name(e.actor)}`;
 			case "SOL request":
 			case "Request":
 				return d.expires
-					? `Expiry · ${d.expires.replace("T", " ").slice(0, 19)} UTC`
+					? `Expires ${d.expires.replace("T", " ").slice(0, 19)} UTC`
 					: "";
 			case "Reversal": {
 				const original = events.get(e.parent ?? "");
@@ -175,27 +174,40 @@ function article(w: Workspace, r: Row) {
 		!w.reversed.has(e.id) &&
 		["Approved", "Expense", "Settlement"].includes(e.kind);
 	const receipt =
-		e.details.receipt === "yes"
-			? ` <a href="/g/${h(w.g.id)}/receipt/${h(e.id)}">View receipt</a>`
+		e.details.receipt === "yes" && w.g.role !== "Viewer"
+			? ` <a href="/g/${h(w.g.id)}/receipt/${h(e.id)}">Original attachment (unverified)</a>`
+			: "";
+	const download =
+		w.g.role !== "Viewer" &&
+		!w.reversed.has(e.id) &&
+		recordKinds.includes(e.kind)
+			? `<a href="/g/${h(w.g.id)}/record/${h(e.id)}" download>${e.kind === "Payment confirmed" ? "Download receipt" : "Download record"}</a>`
 			: "";
 	const explorer =
 		e.kind === "Payment confirmed" && e.signature
 			? ` <a href="https://explorer.solana.com/tx/${encodeURIComponent(e.signature)}?cluster=devnet">View on Solana Explorer · Devnet</a>`
 			: "";
+	const note = ["Invitation revoked", "Settlement"].includes(e.kind)
+		? ""
+		: h(e.note);
 	const reverse = canReverse
 		? `<form method="post"><input type="hidden" name="action" value="reverse"><input type="hidden" name="id" value="${h(e.id)}"><label>Reason for reversal<input required maxlength="90" name="note"></label><button>Reverse entry</button></form>`
 		: "";
-	return `<article><div class="row"><strong>${h(e.kind)}${r.status ? " · " + h(r.status) : ""}</strong>${h(r.amount)}</div>${h(e.note)}${receipt}${explorer}
- ${r.details ? `<div>${h(r.details)}</div>` : ""}
+	return `<article><div class="row"><strong>${h(e.kind)}${r.status ? " · " + h(r.status) : ""}</strong>${h(r.amount)}</div>${note}${receipt}${explorer}
+ ${r.details ? (e.kind === "Settlement" ? `<details><summary>Payment details</summary>${h(r.details)}</details>` : `<div>${h(r.details)}</div>`) : ""}
  <p>${h(r.actor)} · <time datetime="${r.utc}">${r.utc.slice(0, 19).replace("T", " ")} UTC</time></p>
- <details><summary>Record details</summary><code>${h(JSON.stringify({ id: e.id, parent: e.parent, signature: e.signature, ...e.details }, null, 2))}</code>${reverse}</details></article>`;
+ <details><summary>Record ID</summary><code>${h(e.id)}</code>${download}</details>
+ ${reverse ? `<details><summary>Correct this entry</summary>${reverse}</details>` : ""}</article>`;
 }
-export function recentActivity(w: Workspace, limit = 5) {
+export function recentActivity(w: Workspace, limit = 3) {
 	return (
 		w.events
 			.slice(0, limit)
 			.map(describe(w))
-			.map((r) => article(w, r))
+			.map(
+				({ e, amount, actor, utc }) =>
+					`<article><div class="row"><strong>${h(e.kind)}${w.reversed.has(e.id) ? " · Reversed" : ""}</strong>${h(amount)}</div><small>${h(actor)} · <time datetime="${utc}">${utc.slice(0, 16).replace("T", " ")} UTC</time></small></article>`,
+			)
 			.join("") || "<p>No activity yet.</p>"
 	);
 }
@@ -206,6 +218,27 @@ function options(values: string[], value: string) {
 		.join("");
 }
 export function activityPanel(w: Workspace, query: URLSearchParams) {
+	const viewer = w.g.role === "Viewer";
+	if (viewer)
+		w = {
+			...w,
+			events: w.events.filter(
+				(e) =>
+					recordKinds.includes(e.kind) ||
+					[
+						"Reversal",
+						"Request",
+						"SOL request",
+						"Reported",
+						"Rejected",
+						"Mismatched",
+						"Pending",
+						"Failed",
+						"Expired",
+						"Wrong network",
+					].includes(e.kind),
+			),
+		};
 	const { rows, fields: f, invalid, clean } = filter(w, query);
 	const path = `/g/${h(w.g.id)}`;
 	const action = `${path}/Activity`;
@@ -216,7 +249,12 @@ export function activityPanel(w: Workspace, query: URLSearchParams) {
 		)
 		.join("");
 	const download = `${path}/export${clean.size ? "?" + h(clean.toString()) : ""}`;
-	return `<section><h2>Collective Money Ledger</h2>
+	return `<section><h2>${viewer ? "Transactions" : "Group activity"}</h2>
+ <details class="receipt-check"><summary>Scan receipt</summary>
+ <form method="post" enctype="multipart/form-data" action="${path}/check-receipt">
+ <label>Original MOSAIC file<input type="file" name="receipt" required accept="image/png"></label>
+ <small>Use the original PNG. Screenshots and edited copies won’t pass.</small>
+ <button>Check file</button></form></details>
  <form method="get" action="${action}" role="search">
  <label>Search activity<input type="search" name="q" maxlength="150" value="${h(f.q)}" placeholder="Name, note or transaction"></label>
  <details${f.type || f.category || f.person || f.from || f.to ? " open" : ""}><summary>Filter records</summary><div class="grid">
@@ -230,12 +268,12 @@ export function activityPanel(w: Workspace, query: URLSearchParams) {
 		f.category,
  )}</select></label>
  </div><div class="grid">
- <label>Recorded from (UTC)<input type="date" name="from" value="${h(f.from)}"></label>
- <label>Recorded through (UTC)<input type="date" name="to" value="${h(f.to)}"></label>
+ <label>From (UTC)<input type="date" name="from" value="${h(f.from)}"></label>
+ <label>To (UTC)<input type="date" name="to" value="${h(f.to)}"></label>
  </div></details>
  <div class="actions"><button>Apply filters</button>${clean.size ? `<a href="${action}">Clear filters</a>` : ""}</div></form>
  ${invalid ? '<p role="alert">Use valid dates with the start on or before the end.</p>' : `<p>${rows.length} of ${w.events.length} records · Newest first</p>`}
- ${rows.length ? `<div class="actions"><a href="${download}"><i data-lucide="download" aria-hidden="true"></i> Download CSV</a><button type="button" id="print">Print report</button></div>${rows.map((r) => article(w, r)).join("")}` : invalid ? "" : "<p>No matching records.</p>"}</section>`;
+ ${rows.length ? `${viewer ? "" : `<div class="actions"><a href="${download}"><i data-lucide="download" aria-hidden="true"></i> Download CSV</a><button type="button" id="print">Print report</button></div>`}${rows.map((r) => article(w, r)).join("")}` : invalid ? "" : w.events.length ? "<p>No matching records.</p>" : "<p>No activity yet.</p>"}</section>`;
 }
 export function filteredCsv(w: Workspace, query: URLSearchParams) {
 	const { rows } = filter(w, query);

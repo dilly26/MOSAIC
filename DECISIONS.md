@@ -18,3 +18,9 @@ The landing sculpture uses CSS perspective, nonuniform tile scaling and staggere
 The previous temporary preview uses an in-memory database and the old local data directory has a reported checkpoint fault. Preserve both. The workspace command uses a separate development-only PGlite directory and cookie. While the local preview shares the static guide, guide actions can open the saved workspace. Standard builds keep navigation on the current origin.
 
 Mainnet activity is read-only. A transaction involving the treasury can include fees, rent or unrelated transfers. It cannot credit a request. Devnet reference discovery still requires the same exact independent verification as manual signature entry.
+
+## Private records and local workspaces
+Use port 3003 with a separate cookie and data-local directory for the revised build. Preserve older preview directories. Encrypt sensitive fields at the application layer while retaining ledger indexes. Production must use an external data key and encrypted storage. Keep repository updates manual by user request.
+
+## 15 December 2026 · Proxy identity
+Keep socket-based limits by default. For a single verified production ingress, allow one explicit peer to supply one client address. Never treat arbitrary forwarded chains as client identity. Reject missing and malformed addresses from the configured peer on application routes.

@@ -22,7 +22,7 @@ const field = (
 const select = (label: string, name: string, opts: string[], v = "") =>
 	`<label>${label}<select name="${name}">${opts.map((o) => `<option ${v === o ? "selected" : ""}>${h(o)}</option>`).join("")}</select></label>`;
 const form = (a: string, contents: string, b: string, id = "") =>
-	`<form method=post ${a === "expense" ? 'enctype="multipart/form-data"' : ""}>${hidden("action", a)}${hidden("id", id)}${contents}<button>${b}</button></form>`;
+	`<form method=post>${hidden("action", a)}${hidden("id", id)}${contents}<button>${b}</button></form>`;
 const card = (title: string, body: string) =>
 	`<section><h2>${title}</h2>${body}</section>`;
 const fold = (title: string, body: string) =>
@@ -33,16 +33,34 @@ const sculpture = (pct?: number) =>
 	`<div class="art" aria-hidden="true" data-progress="${pct ?? ""}"><img src="/mark.svg" alt=""></div>`;
 export function page(body: string, user?: User) {
 	const accountLinks = `<nav class="account-nav" aria-label="Account"><a href="/how-it-works">How it works</a><a href="/login">Log in</a><a href="/register" class="signup-link">Sign up</a></nav>`;
-	return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><meta name=description content="Plan shared goals, split expenses and keep a group ledger."><title>MOSAIC · Shared money</title><link rel=stylesheet href="/style.css"><link rel=icon href="/mark.svg"><script type=module src="/app.js"></script></head><body><header><a class=brand href="/"><img src="/mark.svg" alt="">MOSAIC</a>${user ? `<a href="/">My groups</a><a href="/how-it-works">How it works</a><span>${h(user.name)}</span>${form("logout", "", "Sign out")}` : accountLinks}</header><main>${body}</main><footer><strong class="footer-brand">MOSAIC</strong><p>Money works better together.</p><small>© ${new Date().getFullYear()} MOSAIC</small></footer></body></html>`;
+	return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><meta name=description content="Set a shared goal, split expenses and track group payments."><title>MOSAIC · Shared money</title><link rel=stylesheet href="/style.css"><link rel=icon href="/mark.svg"><script type=module src="/app.js"></script></head><body><header><a class=brand href="/"><img src="/mark.svg" alt="">MOSAIC</a>${user ? `<a href="/">My groups</a><a href="/how-it-works">How it works</a><a href="/account">Account</a>${form("logout", "", "Sign out")}` : accountLinks}</header><main>${body}</main><footer><p>Money works better together.</p><small>© ${new Date().getFullYear()} MOSAIC</small></footer></body></html>`;
 }
+const scanAddress = `<button type="button" class="scan" data-scan="address">${icon("scan-line")}Scan address QR</button>`;
 const groupFields = (g?: Group) =>
-	field("Group name", "name", g?.name) +
+	field("Group name", "name", g?.name, "text", 'required maxlength="90"') +
 	(!g ? select("Currency", "currency", ["USD", "INR", "GBP", "EUR"]) : "") +
-	field("Goal", "goal", g ? decimal(BigInt(g.goal)) : "") +
+	field(
+		"Savings goal (optional)",
+		"goal",
+		g?.goal ? decimal(BigInt(g.goal)) : "",
+		"text",
+		'inputmode="decimal"',
+	) +
 	field("Target date (optional)", "due", g?.due || "", "date", "") +
-	field("Mainnet treasury address (optional)", "wallet", g?.wallet, "text", "");
+	fold(
+		"Group wallet (optional)",
+		field(
+			"Solana mainnet address",
+			"wallet",
+			g?.wallet,
+			"text",
+			'autocomplete="off"',
+		) +
+			scanAddress +
+			"<small>Members can see this address and its balance.</small>",
+	);
 export function home(groups: Group[], intent = "") {
-	return `<h1>My groups</h1><p><a href="/how-it-works">How it works</a></p>${intent ? "<p>Choose, join or create a group to open " + h(intent) + ".</p>" : ""}<div class=grid><div>${card("Private groups", groups.map((g) => `<a class=row href="/g/${g.id}/${intent || "Overview"}">${icon("users")} ${h(g.name)} <small>${g.archived ? "Archived" : g.role} · ${g.currency}</small>${icon("arrow-right")}</a>`).join("") || "<p>No groups yet. Start one or use an invitation.</p>")}${card("Join a group", form("join", field("Invitation code", "code"), "Join group"))}</div>${card("New group", form("create", groupFields(), "Create group"))}</div>`;
+	return `<h1>My groups</h1>${intent ? `<p>Choose a group to open ${h(intent)}.</p>` : ""}<div class=grid><div><section>${groups.map((g) => `<a class=row href="/g/${g.id}/${g.role === "Viewer" ? "Activity" : intent || "Overview"}">${icon("users")} ${h(g.name)} <small>${g.archived ? "Archived" : g.role} · ${g.currency}</small>${icon("arrow-right")}</a>`).join("") || "<p>Create your first group or enter an invitation code.</p>"}</section>${card("Join a group", form("join", field("Invitation code", "code"), "Join group"))}</div>${card("New group", form("create", groupFields(), "Create group"))}</div>`;
 }
 export const tabs = [
 	"Overview",
@@ -59,8 +77,10 @@ export async function group(
 	query = new URLSearchParams(),
 ) {
 	const { g, members } = w;
+	if (g.role === "Viewer")
+		return `<small>Viewer · Read only</small><h1>${h(g.name)}</h1>${activityPanel(w, query)}`;
+	const active = members.filter((m) => !m.suspended);
 	const path = "/g/" + g.id;
-	const pct = Number((w.received * 100n) / BigInt(g.goal));
 	const money = (n: bigint) => g.currency + " " + decimal(n);
 	const name = (id: string) => members.find((m) => m.id === id)?.name ?? "";
 	const bars = (r: Record<string, bigint>, people = false) =>
@@ -75,22 +95,39 @@ export async function group(
 	let body = "";
 	switch (tab) {
 		case "Overview": {
-			const left = BigInt(g.goal) - w.received;
-			body = `<section class=hero><div><small>Money received · Approved off-chain</small><h1>${money(w.received)}</h1><progress aria-label="Goal reached" max=100 value="${Math.min(pct, 100)}"></progress><p>${pct}% of ${money(BigInt(g.goal))} ${g.due ? "by " + h(g.due) : ""}</p>Remaining &nbsp; <strong>${money(left > 0n ? left : 0n)}</strong></div>${sculpture(Math.min(pct, 100))}</section><div class="workspace-actions"><a href="${path}/Contributions">${manager ? "Request a contribution" : "View contribution requests"}</a><a href="${path}/Expenses">${can ? "Record a shared expense" : "View shared expenses"}</a><a href="${path}/Treasury">Review treasury value</a></div><div class=grid>${card("Contributions", bars(w.contributions, true))}${card("Expenses · " + money(w.expenses), bars(w.categories))}</div>${card("Recent activity", recentActivity(w))}`;
+			const contributionsChart = Object.keys(w.contributions).length
+				? card("Approved contributions", bars(w.contributions, true))
+				: "";
+			const expenseChart = Object.keys(w.categories).length
+				? card("Expenses", bars(w.categories))
+				: "";
+			const charts =
+				contributionsChart && expenseChart
+					? `<div class=grid>${contributionsChart}${expenseChart}</div>`
+					: contributionsChart || expenseChart;
+			const goal = g.goal ? BigInt(g.goal) : null;
+			const pct = goal ? Number((w.received * 10000n) / goal) / 100 : undefined;
+			const progress =
+				goal && pct !== undefined
+					? `<progress aria-label="Goal reached" max=100 value="${Math.min(pct, 100)}"></progress><p>${pct}% of ${money(goal)} ${g.due ? "by " + h(g.due) : ""}</p>Remaining &nbsp; <strong>${money(goal > w.received ? goal - w.received : 0n)}</strong>`
+					: "";
+			const settings = owner
+				? `<p><a href="${path}/Settings">${goal ? "Edit" : "Set"} savings goal</a></p>`
+				: "";
+			body = `<section class=hero><div><dl class="totals"><dt>Received</dt><dd>${money(w.received)}</dd><dt>Paid</dt><dd>${money(w.expenses)}</dd></dl>${progress}${settings}</div>${sculpture(pct === undefined ? undefined : Math.min(pct, 100))}</section>${charts}${w.events.length ? card("Recent activity", recentActivity(w)) : ""}`;
 			break;
 		}
 		case "Contributions":
 			body = await contributions(ctx);
 			break;
 		case "Expenses": {
-			const personal = w.balances[uid];
-			const people = members
+			const people = active
 				.map(
 					(m) =>
-						`<div class=row><label><input type=checkbox name="use${m.id}" checked>${h(m.name)}</label>${field("Share", "" + m.id, "", "text", "data-share")}</div>`,
+						`<div class=row><label><input type=checkbox name="use${m.id}" checked>${h(m.name)}</label>${field("Share", m.id, "", "text", `data-share inputmode="decimal" aria-label="Share for ${h(m.name)}"`)}</div>`,
 				)
 				.join("");
-			body = `<div class=grid><div>${card("Your balance", personal === 0n ? "You are settled." : (personal > 0n ? "You should receive " : "You owe ") + money(personal > 0n ? personal : -personal))}${card("Who owes what", `<p>Positive balances show who should receive money. Negative balances show who owes it.</p>${bars(w.balances, true)}`)}${card("Settle up", w.payments.map((s) => `<p>${h(name(s.from))} pays ${h(name(s.to))} · ${money(s.amount)}</p>${manager ? form("settle", hidden("from", s.from) + hidden("to", s.to) + hidden("amount", String(s.amount)), "Record as paid") : ""}`).join("") || "All settled.")}</div>${can ? card("Add an expense", form("expense", "<p>Paid by you · " + g.currency + "</p>" + field("Description", "note") + field("Amount", "amount") + field("Category", "category") + field("Date", "date", new Date().toISOString().slice(0, 10), "date") + select("Split", "mode", ["equal", "fixed", "percent"]) + people + field("Receipt (optional, JPEG or PNG up to 2 MB)", "receipt", "", "file", 'accept="image/jpeg,image/png"'), "Save expense")) : card("Expenses", bars(w.categories))}</div>`;
+			body = `<div class="grid expenses"><div>${expenseSummary(w, money)}${balancePanel(w, uid, manager, name, money)}</div>${can ? card("Add an expense", form("expense", field("Description", "note", "", "text", 'required maxlength="90"') + field(`Amount (${g.currency})`, "amount", "", "text", 'required inputmode="decimal"') + field("Category", "category", "", "text", 'required maxlength="90"') + field("Date", "date", new Date().toISOString().slice(0, 10), "date") + `<label>Split method<select name="mode"><option value="equal">Equally</option><option value="fixed">By amount</option><option value="percent">By percentage</option></select></label>` + people + `<div data-split-preview data-currency="${h(g.currency)}" role="status" aria-live="polite" aria-atomic="true"></div>`, "Save expense")) : ""}</div>`;
 			break;
 		}
 		case "Activity":
@@ -99,24 +136,87 @@ export async function group(
 		case "Treasury":
 			body = (
 				await Promise.all([
-					treasury(g.wallet, g.currency, BigInt(g.goal)),
-					g.wallet
-						? historyPanel(g.wallet)
-						: owner
-							? '<a href="' +
-								path +
-								'/Settings">Add a treasury address in Settings</a>'
-							: "",
+					treasury(g.wallet, owner ? path : ""),
+					g.wallet ? historyPanel(g.wallet, g.id) : "",
 				])
 			).join("");
 			break;
 		case "Settings": {
 			const roles = ["Member", "Viewer", "Treasurer"];
-			body = `<div class=grid><div>${card("Members", members.map((m) => `<div class=row>${h(m.name)} ${owner && m.role !== "Owner" ? form("role", select("Role", "role", roles, m.role), "Update", m.id) : m.role}</div>`).join(""))}${owner ? card("Invite someone", form("invite", select("Access", "role", roles), "Create invitation") + w.invites.map((i) => form("revoke", i.role + " · " + stamp(i.expires), "Revoke", i.id)).join("")) : ""}</div>${owner ? card("Group settings", form("edit", groupFields(g), "Save changes") + fold("Archive group", form("archive", field("Type the group name to permanently lock changes", "confirm"), "Archive group"))) : card("Access", "Private · " + g.role)}</div>`;
+			body = `<div class=grid><div>${card("Members", members.map((m) => memberRow(m, owner, roles)).join(""))}${owner ? card("Invite someone", form("invite", select("Access", "role", roles) + "<small>Viewers can only review transactions. Members can add expenses and report payments. Treasurers can also request, approve and record payments.</small>", "Create invitation") + w.invites.map((i) => form("revoke", i.role + " · " + stamp(i.expires), "Revoke", i.id)).join("")) : ""}</div>${owner ? card("Group settings", form("edit", groupFields(g), "Save changes") + fold("Archive group", form("archive", field("Enter the group name to make this group permanently read-only", "confirm"), "Archive group"))) : card("Access", "Private · " + g.role)}</div>`;
 			break;
 		}
 	}
-	return `<small>${g.archived ? "Archived" : "Private"} · ${members.length} people · ${g.currency}</small><h1>${h(g.name)}</h1><nav>${tabs.map((t, i) => `<a href="${path}/${t}" ${tab === t ? 'aria-current="page"' : ""}>${icon(["layout-grid", "hand-coins", "receipt", "wallet", "history", "settings"][i])}${t}</a>`).join("")}</nav>${body}<p>Updated ${stamp(Date.now())}</p>`;
+	return `<small>${g.archived ? "Archived" : "Private"} · ${active.length} ${active.length === 1 ? "member" : "members"} · ${g.currency}</small><h1>${h(g.name)}</h1><nav>${tabs.map((t, i) => `<a href="${path}/${t}" ${tab === t ? 'aria-current="page"' : ""}>${icon(["layout-grid", "hand-coins", "receipt", "wallet", "history", "settings"][i])}${t}</a>`).join("")}</nav>${body}`;
+}
+function expenseSummary(w: Workspace, money: (value: bigint) => string) {
+	const categories = Object.entries(w.categories);
+	const link = w.events.some((e) => e.kind === "Expense")
+		? `<a href="/g/${h(w.g.id)}/Activity?type=Expense">View expenses ${icon("arrow-right")}</a>`
+		: "";
+	return `<section class="expense-summary"><h2>Total expenses</h2><strong>${money(w.expenses)}</strong>${link}${categories.length ? fold("By category", chart(categories, money)) : ""}</section>`;
+}
+function balancePanel(
+	w: Workspace,
+	uid: string,
+	manager: boolean,
+	name: (id: string) => string,
+	money: (value: bigint) => string,
+) {
+	if (!w.payments.length) return "";
+	const personal = w.balances[uid] ?? 0n;
+	const signed = (value: bigint) =>
+		value > 0n ? `+${money(value)}` : `−${money(-value)}`;
+	const summary =
+		personal === 0n
+			? ""
+			: `<div class="row"><span>Your balance</span><strong>${signed(personal)}</strong></div>`;
+	const breakdown = chart(
+		Object.entries(w.balances)
+			.filter(([, value]) => value !== 0n)
+			.map(([id, value]) => [name(id), value]),
+		signed,
+	);
+	const payments = w.payments
+		.map(({ from, to, amount }, index) =>
+			fold(
+				`Payment ${index + 1} · ${money(amount)}`,
+				`<p>${h(name(from))} → ${h(name(to))}</p>${manager ? form("settle", hidden("from", from) + hidden("to", to) + hidden("amount", String(amount)) + "<small>This records a payment without sending money.</small>", "Record as paid") : ""}`,
+			),
+		)
+		.join("");
+	return card(
+		"Pending payments",
+		summary + payments + fold("Balances by member", breakdown),
+	);
+}
+function memberRow(
+	m: Workspace["members"][number],
+	owner: boolean,
+	roles: string[],
+) {
+	const label = `${h(m.name)} · ${h(m.role)}${m.suspended ? " · Suspended" : ""}`;
+	if (!owner || m.role === "Owner") return `<div class=row>${label}</div>`;
+	if (m.suspended)
+		return fold(
+			label,
+			form(
+				"restore",
+				`<p>Restore access as ${h(m.role)}?</p>`,
+				"Restore access",
+				m.id,
+			),
+		);
+	return fold(
+		label,
+		form("role", select("Role", "role", roles, m.role), "Update role", m.id) +
+			form(
+				"suspend",
+				"<p>Suspending access keeps past records and balances. You can restore access later.</p>",
+				"Suspend access",
+				m.id,
+			),
+	);
 }
 type Context = {
 	w: Workspace;
@@ -135,39 +235,51 @@ function chart(
 	);
 	return (
 		data
-			.map(([k, v, pool]) =>
-				fold(
-					`<span>${h(k)} · ${format(v)}</span><progress aria-label="${h(k)}" class="${v < 0n ? "negative" : ""}" max=1000 value="${((v < 0n ? -v : v) * 1000n) / max}"></progress>`,
-					"Relative to largest bar · " +
-						decimal(((v < 0n ? -v : v) * 10000n) / max) +
-						"%" +
-						(pool
-							? ` · <a href="https://www.geckoterminal.com/solana/pools/${h(pool)}">View pool ${h(pool.slice(0, 6))}…</a>`
-							: ""),
-				),
-			)
+			.map(([k, v, pool]) => {
+				const label = pool
+					? `<a href="https://www.geckoterminal.com/solana/pools/${h(pool)}">${h(k)}</a>`
+					: h(k);
+				return `<div class="row"><span>${label}</span><strong>${format(v)}</strong><progress aria-hidden="true" class="${v < 0n ? "negative" : ""}" max=1000 value="${((v < 0n ? -v : v) * 1000n) / max}"></progress></div>`;
+			})
 			.join("") || "<p>No entries yet.</p>"
 	);
 }
 async function contributions({ w, uid, manager, can, name }: Context) {
-	const fields =
-		field("Purpose", "note") +
-		field("Amount", "amount") +
-		field("Valid for (hours)", "hours", "24", "number");
+	const needsReviewer =
+		can &&
+		w.g.role === "Owner" &&
+		!w.members.some((m) => !m.suspended && m.role === "Treasurer");
+	const reviewerHelp = needsReviewer
+		? `<p>You can’t approve your own payment. <a href="/g/${h(w.g.id)}/Settings">Choose a treasurer in Settings</a> to review it.</p>`
+		: "";
+	const fields = (unit: string) =>
+		field("Purpose", "note", "", "text", 'required maxlength="90"') +
+		field(
+			`Amount (${unit})`,
+			"amount",
+			"",
+			"text",
+			'required inputmode="decimal"',
+		) +
+		field(
+			"Expires in hours",
+			"hours",
+			"24",
+			"number",
+			'required min="1" max="720"',
+		);
 	const forms = manager
 		? card(
-				"Request money",
-				form("request", w.g.currency + fields, "Create request") +
-					fold(
-						"Test a SOL payment",
-						form(
-							"sol",
-							"Devnet only · No real funds" +
-								field("Recipient address", "recipient") +
-								fields,
-							"Create test request",
-						),
-					),
+				"New request",
+				`<details name="request-type" open><summary>Group contribution · ${h(w.g.currency)}</summary>${form("request", fields(h(w.g.currency)), "Create request")}</details>
+		<details name="request-type"><summary>Test a SOL payment</summary>${form(
+			"sol",
+			"Solana devnet · Test funds only" +
+				field("Recipient address", "recipient") +
+				scanAddress +
+				fields("SOL"),
+			"Create test request",
+		)}</details>`,
 			)
 		: "";
 	const confirmed = w.events.filter((e) => e.kind === "Payment confirmed");
@@ -176,6 +288,8 @@ async function contributions({ w, uid, manager, can, name }: Context) {
 		(e) => e.kind === "Request" || e.kind === "SOL request",
 	);
 	const items = [];
+	let payable = false;
+	let showReviewerHelp = false;
 	for (const e of requests) {
 		const children = w.events.filter((x) => x.parent === e.id);
 		const report = children.find(
@@ -191,21 +305,23 @@ async function contributions({ w, uid, manager, can, name }: Context) {
 		let controls = "";
 		if (paid)
 			controls = `<a href="https://explorer.solana.com/tx/${h(paid.signature)}?cluster=devnet">Payment confirmed · Devnet</a>`;
-		else if (approved)
+		else if (approved && report)
 			controls = w.reversed.has(approved.id)
 				? "Reversed"
-				: "Approved · Off-chain";
-		else if (report)
+				: `Approved · ${h(report.details.method)}`;
+		else if (report) {
+			if (report.actor === uid) showReviewerHelp = true;
 			controls =
 				"Reported by " +
 				h(name(report.actor)) +
 				" · " +
-				report.details.method +
+				h(report.details.method) +
 				(manager && report.actor !== uid
 					? form("approve", "", "Approve", report.id) +
 						form("reject", "", "Reject", report.id)
-					: " · Awaiting another manager");
-		else if (e.kind === "Request")
+					: " · Pending review");
+		} else if (e.kind === "Request") {
+			if (!expired) showReviewerHelp = true;
 			controls = expired
 				? "Expired"
 				: can
@@ -216,18 +332,55 @@ async function contributions({ w, uid, manager, can, name }: Context) {
 							e.id,
 						)
 					: "Pending";
-		else {
+		} else {
+			if (!expired && can) payable = true;
 			const link = uri(e);
-			controls = `<p>${expired ? "Expired" : children[0]?.kind || "Pending"} · Devnet only. Switch your wallet to devnet before scanning.</p><code>${h(e.details.recipient)}</code>${expired ? "" : `<a href="${h(link)}"><img class=qr src="${await QRCode.toDataURL(link, { width: 300 })}" alt="Open Devnet SOL payment in wallet">Open wallet</a>${can ? `<button type=button hidden data-pay="${e.id}">Pay with connected wallet · Devnet</button><p role=status></p>` : ""}`}${can ? form("verify", fold("Enter a signature manually", field("Transaction signature", "signature", "", "text", "")) + "<p>Leave blank to find the transfer automatically.</p>", "Check payment", e.id) : ""}`;
+			controls = `<p>${expired ? "Expired" : children[0]?.kind || "Pending"}</p>${expired || !can ? "" : `<div data-transfer><p>Switch your wallet to Solana devnet first. Cancel if you see another network.</p><code>${h(e.details.recipient)}</code><a href="${h(link)}"><img class=qr src="${await QRCode.toDataURL(link, { width: 300 })}" alt="Open Devnet SOL payment in wallet">Open in a wallet app</a><button type=button hidden data-pay="${e.id}" data-recipient="${h(e.details.recipient)}" data-expiry="${Date.parse(e.details.expires)}">Pay with connected wallet</button><p role=status></p></div>`}${can ? form("verify", fold("Enter a transaction signature", field("Transaction signature", "signature", "", "text", "")), "Check payment", e.id) : ""}`;
 		}
 		items.push(
 			card(
 				h(e.note),
-				`<strong>${entryAmount(e, w.g.currency)}</strong><p>Expires ${stamp(e.details.expires)}</p>${controls}`,
+				`<strong>${entryAmount(e, w.g.currency)}</strong>${paid || report || expired ? "" : `<p>Expires ${stamp(e.details.expires)}</p>`}<div>${controls}</div>`,
 			),
 		);
 	}
-	return `<div class=grid><div>${items.join("") || "<p>No requests yet.</p>"}</div><div>${forms}${requests.some((e) => e.kind === "SOL request") ? card("Devnet payments", "<strong>" + decimal(total, 9) + " SOL confirmed</strong><p>Test funds stay separate from the savings goal. After sending once, check the payment here.</p>") : ""}${card("My wallet · Devnet", '<div id="wallet">Looking for wallets…</div>')}</div></div>`;
+	const hasSol = requests.some((e) => e.kind === "SOL request");
+	const wallet = payable ? '<div id="wallet">Looking for wallets…</div>' : "";
+	const scan = payable
+		? `<button class="scan" type="button" data-scan="payment">${icon("scan-line")}Scan payment QR</button>`
+		: "";
+	const guidance =
+		!manager && can && !payable
+			? "<p>Ask the owner or treasurer to create a test request. You can pay it here.</p>"
+			: "";
+	const summary = hasSol
+		? `<strong>${decimal(total, 9)} SOL confirmed</strong><p>Test payments do not count toward your goal.</p>`
+		: "";
+	const devnet =
+		hasSol || guidance
+			? card("Devnet payments", wallet + summary + guidance)
+			: "";
+	const controls = devnet + forms;
+	if (!items.length)
+		return `<div class="request-panel">${controls || card("Requests", "<p>No open requests.</p>")}</div>`;
+	return `${scan}<div class=grid><div>${showReviewerHelp ? reviewerHelp : ""}${items.join("")}</div>${controls ? `<div>${controls}</div>` : ""}</div>`;
+}
+export function dailyPrices(data: [number, bigint][]) {
+	const days = new Map<number, [number, bigint]>();
+	for (const point of data) days.set(Math.floor(point[0] / 86400000), point);
+	return [...days.values()];
+}
+export function priceMovement(data: [number, bigint][]) {
+	if (data.length < 2) return "";
+	const [start, first] = data[0];
+	const [end, last] = data[data.length - 1];
+	const delta = last - first;
+	const percent = ((delta < 0n ? -delta : delta) * 10000n + first / 2n) / first;
+	const change =
+		delta === 0n
+			? "Unchanged"
+			: `${delta > 0n ? "Up" : "Down"} ${percent ? decimal(percent) + "%" : "less than 0.01%"}`;
+	return `<p><strong>${change}</strong></p><small>${stamp(start)} – ${stamp(end)}</small>`;
 }
 function trend(data: [number, bigint][]) {
 	let low = data[0][1],
@@ -246,9 +399,9 @@ function trend(data: [number, bigint][]) {
 	const ticks = data.map(
 		([t, v]) => stamp(t) + " · $" + decimal(v, 8) + " USD",
 	);
-	return `<div class="trend"><small>High ${decimal(high / 1000000n)} USD</small><svg viewBox="-6 -6 612 172" aria-hidden="true"><polyline fill="none" points="${points}" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="${coords[coords.length - 1][0]}" cy="${coords[coords.length - 1][1]}" r="6"/></svg><small>Low ${decimal(low / 1000000n)} USD</small><label>Explore prices<input type="range" min="0" max="${data.length - 1}" value="${data.length - 1}" data-ticks="${h(JSON.stringify(ticks))}"></label><output>${ticks.at(-1)}</output></div>`;
+	return `<div class="trend"><small>High ${decimal(high / 1000000n)} USD</small><svg viewBox="-6 -6 612 172" aria-hidden="true"><polyline fill="none" points="${points}" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="${coords[coords.length - 1][0]}" cy="${coords[coords.length - 1][1]}" r="6"/></svg><small>Low ${decimal(low / 1000000n)} USD</small><label>Explore prices<input type="range" min="0" max="${data.length - 1}" value="${data.length - 1}" aria-valuetext="${h(ticks.at(-1))}" data-ticks="${h(JSON.stringify(ticks))}"></label><output>${ticks.at(-1)}</output></div>`;
 }
-async function treasury(wallet: string, currency: string, goal: bigint) {
+async function treasury(wallet: string, ownerPath: string) {
 	const [balances, { current, series, liquidity }] = await Promise.all([
 		wallet ? holdings(wallet, true).catch(() => undefined) : undefined,
 		market(),
@@ -257,27 +410,14 @@ async function treasury(wallet: string, currency: string, goal: bigint) {
 		"$" + decimal(v).replace(/\B(?=(\d{3})+\.)/g, ",") + " USD";
 	let assets = wallet
 		? "Balances unavailable. Refresh to retry."
-		: "An owner can add a treasury address in Settings.";
-	let coverage =
-		currency === "USD"
-			? "<p>Estimated goal coverage requires a treasury address, complete SOL and USDC balances, and current prices for assets held.</p>"
-			: "<p>Treasury values are in USD. This group uses " +
-				h(currency) +
-				" for its goal.</p>";
+		: ownerPath
+			? `<a href="${h(ownerPath)}/Settings">Add wallet address ${icon("arrow-right")}</a>`
+			: "No wallet linked.";
 	if (balances) {
 		const { allocation, subtotal, complete } = treasuryEstimate(
 			balances,
 			current?.value,
 		);
-		if (currency === "USD" && complete) {
-			const percentage = decimal((subtotal * 10000n) / goal);
-			coverage =
-				"<p><strong>" +
-				percentage +
-				"%</strong> of the " +
-				usd(goal) +
-				" target at current SOL and USDC reference prices.</p><p>Approved contributions and recorded expenses remain in the group ledger.</p>";
-		}
 		assets =
 			"Solana mainnet · " +
 			stamp(balances.at) +
@@ -297,11 +437,11 @@ async function treasury(wallet: string, currency: string, goal: bigint) {
 					]),
 					usd,
 				) +
-				"Priced assets only · " +
+				(complete ? "Estimated value · " : "Partial estimate · ") +
 				usd(subtotal)
 			: complete
 				? "No SOL or USDC balance."
-				: "Allocation unavailable.";
+				: "Estimate unavailable.";
 	}
 	const spot = current
 		? Object.entries(current.value)
@@ -312,42 +452,42 @@ async function treasury(wallet: string, currency: string, goal: bigint) {
 				)
 				.join("")
 		: "";
-	const prices = series?.value.prices.filter(
-		(_, i, a) => i === a.length - 1 || (i + 1) % 24 === 0,
-	);
+	const prices = series && dailyPrices(series.value.prices);
 	const unique = new Map(
 		liquidity?.value.data.map((p) => [p.id, p.attributes]),
 	);
-	return `<p><a href="https://www.coingecko.com/">Data provided by CoinGecko</a> · Market estimates only</p><div class=grid>${card("Treasury allocation", assets + (wallet ? fold("Address", h(wallet)) : ""))}${card("Estimated goal coverage", coverage)}${card("Reference prices", spot ? spot + "Retrieved " + stamp(current?.at || 0) : "Prices unavailable.")}${card(
+	return `<p><a href="https://www.coingecko.com/">Data provided by Coingecko</a> · Estimated prices</p><div class=grid>${card("Group wallet", assets + (wallet ? fold("Mainnet address", `<code>${h(wallet)}</code>`) : ""))}${card("Market prices", spot ? spot + "Retrieved " + stamp(current?.at || 0) : "Prices unavailable.")}${card(
 		"SOL · Last 7 days",
 		series && prices?.length
-			? trend(series.value.prices) +
+			? priceMovement(series.value.prices) +
+					trend(series.value.prices) +
 					fold(
-						"Daily samples",
+						"Daily prices",
 						chart(
 							prices.map(([t, p]) => [stamp(t), p]),
 							(v) => usd(v / 1000000n),
 						),
 					) +
-					"Historical · Retrieved " +
+					"Updated " +
 					stamp(series.at)
 			: "History unavailable.",
 	)}${card(
-		"USDC pool reserves",
+		"Pools that include USDC",
 		liquidity && unique.size
-			? chart(
-					[...unique.values()].slice(0, 6).map((p) => {
-						const [x, y = ""] = p.reserve_in_usd.split(".");
-						return [
-							p.name + " · " + p.address.slice(0, 6) + "…",
-							BigInt(x + y.padEnd(2, "0").slice(0, 2)),
-							p.address,
-						];
-					}),
-					usd,
-				) +
-					"<a href='https://www.geckoterminal.com/'>Data from GeckoTerminal</a> · Reported liquidity varies. Reserves do not guarantee a sale. Retrieved " +
+			? "<p>Reported value of both assets in each pool. Token names can be copied. Check the address before trading.</p>" +
+					chart(
+						[...unique.values()].slice(0, 6).map((p) => {
+							const [x, y = ""] = p.reserve_in_usd.split(".");
+							return [
+								p.name + " · " + p.address.slice(0, 6) + "…",
+								BigInt(x + y.padEnd(2, "0").slice(0, 2)),
+								p.address,
+							];
+						}),
+						usd,
+					) +
+					"<a href='https://www.geckoterminal.com/'>On-chain data provided by GeckoTerminal</a> · Reserves do not guarantee a sale. Checked " +
 					stamp(liquidity.at)
-			: "Liquidity unavailable.",
+			: "Pool data unavailable.",
 	)}</div><a href="">Refresh treasury</a>`;
 }

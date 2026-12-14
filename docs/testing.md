@@ -1,4 +1,5 @@
 # Verification
+Receipt tests cover original PNGs, re-encoding, byte changes, unrelated groups, reversals, repeated scans and cross-member checks. Browser coverage includes stale forms after a role change and rejected viewer downloads. Provider fixtures exercise finalized transfer evidence and historical price boundaries. Live read checks do not sign transactions.
 Run npm ci, npm run gate and npm audit --audit-level=moderate. The gate checks common secret formats, YAML parsing, README paths, Biome lint and formatting, strict TypeScript, unit tests, isolated PGlite and provider integration tests, production bundling and Playwright. Browser tests use a disposable database and no live market data. Test images go to test-results.
 
 Review landing, overview, expenses, payments, activity, treasury and settings at 360×800, 390×844, 768×1024, 1024×768, 1440×900 and 1920×1080. Inspect keyboard navigation, labels, overflow, QR readability, reduced motion and fallback. The CSS sculpture uses no WebGL resources. Original geometry and the mark are in src/client/tiles.ts and public/mark.svg. Icons come from Lucide.

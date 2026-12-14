@@ -1,12 +1,25 @@
 import Head from "next/head";
 import Script from "next/script";
+import { passwordHelp, passwordPattern } from "../../src/lib/password.ts";
+import { createContext, useContext, useEffect, useState } from "react";
 
-const useCases =
-	"Plan a trip with friends, share household bills, or collect dues for a club. Give everyone one place to check the goal, the split and payment history.";
+const WorkspaceOrigin = createContext("");
+
+export function WorkspaceLink({ href, ...props }) {
+	const origin = useContext(WorkspaceOrigin);
+	return <a href={origin + href} {...props} />;
+}
 
 export function PublicPage({ active, children, animated = false }) {
+	const [origin, setOrigin] = useState("");
+	useEffect(() => {
+		// Only the local, temporary preview shares a separate saved workspace.
+		if (window.location.origin === "http://localhost:3001") {
+			setOrigin("http://127.0.0.1:3003");
+		}
+	}, []);
 	return (
-		<>
+		<WorkspaceOrigin.Provider value={origin}>
 			<Head>
 				<title>MOSAIC · Shared money</title>
 				<meta
@@ -27,26 +40,23 @@ export function PublicPage({ active, children, animated = false }) {
 					>
 						How it works
 					</a>
-					<a
+					<WorkspaceLink
 						href="/login"
 						aria-current={active === "login" ? "page" : undefined}
 					>
 						Log in
-					</a>
-					<a
+					</WorkspaceLink>
+					<WorkspaceLink
 						className="signup-link"
 						href="/register"
 						aria-current={active === "register" ? "page" : undefined}
 					>
 						Sign up
-					</a>
+					</WorkspaceLink>
 				</nav>
 			</header>
 			<main className="public-main">{children}</main>
 			<footer className="public-footer">
-				<p className="use-cases">{useCases}</p>
-				<strong className="footer-brand">MOSAIC</strong>
-				<p>Money works better together.</p>
 				<small suppressHydrationWarning>
 					© {new Date().getUTCFullYear()} MOSAIC
 				</small>
@@ -54,7 +64,7 @@ export function PublicPage({ active, children, animated = false }) {
 			{animated && (
 				<Script src="/app.js" type="module" strategy="afterInteractive" />
 			)}
-		</>
+		</WorkspaceOrigin.Provider>
 	);
 }
 
@@ -72,29 +82,59 @@ export function AccountCard({ register = false }) {
 				/>
 				<label>
 					Username
-					<input name="name" required autoComplete="username" />
+					<input
+						name="name"
+						placeholder={register ? "Min 3" : undefined}
+						required
+						autoComplete="username"
+						autoCapitalize="none"
+						spellCheck={false}
+						minLength={3}
+						maxLength={30}
+						pattern="[A-Za-z][A-Za-z0-9_]{2,29}"
+						aria-describedby={register ? "username-error" : undefined}
+					/>
+					{register && (
+						<span className="field-error" id="username-error">
+							Start with a letter. Use 3–30 letters, numbers or underscores.
+						</span>
+					)}
 				</label>
 				<label>
-					Password · 12 or more characters
+					Password
 					<input
 						name="password"
 						type="password"
 						required
 						minLength={12}
 						maxLength={128}
+						pattern={register ? passwordPattern : undefined}
+						aria-describedby={register ? "password-help" : undefined}
 						autoComplete={register ? "new-password" : "current-password"}
 					/>
+					{register && (
+						<span className="field-error" id="password-help" aria-live="polite">
+							{passwordHelp}
+						</span>
+					)}
 				</label>
-				<button type="submit">{register ? "Create account" : "Sign in"}</button>
+				<button type="submit">{register ? "Create account" : "Log in"}</button>
 			</form>
+			{!register && (
+				<p>
+					<WorkspaceLink href="/recover">Forgot password?</WorkspaceLink>
+				</p>
+			)}
 			<p>
 				{register ? (
 					<>
-						Already have an account? <a href="/login">Log in</a>
+						Already have an account?{" "}
+						<WorkspaceLink href="/login">Log in</WorkspaceLink>
 					</>
 				) : (
 					<>
-						New to MOSAIC? <a href="/register">Create an account</a>
+						New to MOSAIC?{" "}
+						<WorkspaceLink href="/register">Create an account</WorkspaceLink>
 					</>
 				)}
 			</p>

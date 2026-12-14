@@ -3,6 +3,8 @@ services:
     build: .
     environment:
       APP_URL: ${APP_URL:?Supply the external HTTPS origin}
+      MOSAIC_PROXY_IP: ${MOSAIC_PROXY_IP:-}
+      MOSAIC_DATA_KEY: ${MOSAIC_DATA_KEY:?Supply a private 32-byte hex key}
       COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
       SOLANA_RPC_URL: ${SOLANA_RPC_URL:-https://api.devnet.solana.com}
       MAINNET_RPC_URL: ${MAINNET_RPC_URL:-https://api.mainnet-beta.solana.com}

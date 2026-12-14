@@ -41,7 +41,7 @@ export function draw(art: HTMLElement) {
 			);
 			tile.style.setProperty(
 				"--delay",
-				`${(Math.abs(x) + Math.abs(y)) * 90}ms`,
+				`${(Math.abs(x) + Math.abs(y)) * 60}ms`,
 			);
 			tile.style.setProperty(
 				"--tone",

@@ -21,7 +21,9 @@ const current = await fetch(url, {
 if (current) {
 	if (
 		!current.ok ||
-		!(await current.text()).includes("<title>MOSAIC · Shared money</title>")
+		!/<title(?:\s[^>]*)?>MOSAIC · Shared money<\/title>/.test(
+			await current.text(),
+		)
 	) {
 		throw new Error(`Another service is using ${url.origin}`);
 	}

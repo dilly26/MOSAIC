@@ -8,6 +8,7 @@ import {
 	verify,
 	uri,
 	locatePayment,
+	transferEvidence,
 } from "../../src/server/chain.ts";
 import {
 	market,
@@ -16,6 +17,11 @@ import {
 	freshness,
 } from "../../src/server/market.ts";
 import type { Entry } from "../../src/lib/money.ts";
+import type { Workspace } from "../../src/server/groups.ts";
+process.env.NODE_ENV = "test";
+const { issueReceipt, verifyReceipt, receiptEvidence } = await import(
+	"../../src/server/receipt.ts"
+);
 test("devnet raw transfer contract including mismatch and finality", async (t) => {
 	const sig = getBase58Decoder().decode(new Uint8Array(64).fill(7));
 	const data = Buffer.alloc(12);
@@ -43,8 +49,8 @@ test("devnet raw transfer contract including mismatch and finality", async (t) =
 		blockTime: 2,
 		meta: {
 			err: null,
-			preBalances: [100, 10],
-			postBalances: [80, 27],
+			preBalances: [100, 10, 0, 0],
+			postBalances: [80, 27, 0, 0],
 			innerInstructions: [],
 		},
 		transaction: {
@@ -56,7 +62,11 @@ test("devnet raw transfer contract including mismatch and finality", async (t) =
 					e.details.reference,
 					"11111111111111111111111111111111",
 				],
-				header: { numRequiredSignatures: 1, numReadonlyUnsignedAccounts: 2 },
+				header: {
+					numRequiredSignatures: 1,
+					numReadonlySignedAccounts: 0,
+					numReadonlyUnsignedAccounts: 2,
+				},
 				instructions: [
 					{
 						programIdIndex: 3,
@@ -67,6 +77,37 @@ test("devnet raw transfer contract including mismatch and finality", async (t) =
 			},
 		},
 	};
+	const badDetails: Record<string, string>[] = [
+		{ expires: "invalid" },
+		{ mint: reference() },
+		{ decimals: "6" },
+		{ reference: e.details.recipient },
+	];
+	for (const bad of badDetails) {
+		const invalid = {
+			...e,
+			details: {
+				...e.details,
+				expires: new Date(Date.now() + 10000).toISOString(),
+				...bad,
+			},
+		};
+		assert.throws(() => uri(invalid));
+		assert.throws(() => unsigned(invalid, reference(), reference(), 1n));
+		assert.equal(verify(raw, devnet, invalid, sig), "Mismatched");
+	}
+	const broken = structuredClone(raw);
+	broken.transaction.message.header.numReadonlySignedAccounts = 2;
+	assert.equal(verify(broken, devnet, e, sig), "Mismatched");
+	assert.equal(
+		verify(
+			{ ...raw, meta: { ...raw.meta, preBalances: [100, 10] } },
+			devnet,
+			e,
+			sig,
+		),
+		"Mismatched",
+	);
 	let found = false;
 	t.mock.method(
 		globalThis,
@@ -75,6 +116,10 @@ test("devnet raw transfer contract including mismatch and finality", async (t) =
 			const { method, params } = JSON.parse(options.body);
 			if (method === "getSignaturesForAddress")
 				assert.equal(params[0], e.details.reference);
+			if (method === "getTransaction") {
+				assert.equal(params[0], sig);
+				assert.equal(params[1].commitment, "finalized");
+			}
 			const result =
 				method === "getGenesisHash"
 					? devnet
@@ -92,6 +137,59 @@ test("devnet raw transfer contract including mismatch and finality", async (t) =
 		signature: sig,
 		verdict: "Payment confirmed",
 	});
+	const evidence = {
+		at: 2000,
+		sender: raw.transaction.message.accountKeys[0],
+		recipient: e.details.recipient,
+	};
+	assert.deepEqual(await transferEvidence(e, sig), evidence);
+	const confirmed: Entry = {
+		...e,
+		kind: "Payment confirmed",
+		id: crypto.randomUUID(),
+		parent: e.id,
+		signature: sig,
+		created: new Date(4000),
+	};
+	const w: Workspace = {
+		g: {
+			id: crypto.randomUUID(),
+			name: "Test",
+			role: "Owner",
+			wallet: "",
+			archived: false,
+			goal: null,
+			currency: "USD",
+			due: null,
+		},
+		members: [],
+		events: [confirmed, e],
+		invites: [],
+		received: 0n,
+		expenses: 0n,
+		balances: {},
+		categories: {},
+		contributions: {},
+		payments: [],
+		reversed: new Set(),
+	};
+	const png = await issueReceipt(w, confirmed.id);
+	const checked = verifyReceipt(w, png);
+	assert.equal(checked.blockTime, evidence.at);
+	assert.ok(checked.issued > checked.blockTime);
+	assert.deepEqual(await receiptEvidence(w, checked.event), evidence);
+	for (const invalid of [
+		{ parent: null },
+		{ amount: "18" },
+		{ details: { ...confirmed.details, recipient: reference() } },
+		{ details: { ...confirmed.details, reference: reference() } },
+	]) {
+		await assert.rejects(receiptEvidence(w, { ...confirmed, ...invalid }));
+	}
+	raw.blockTime = 3;
+	await assert.rejects(receiptEvidence(w, confirmed));
+	await assert.rejects(issueReceipt(w, confirmed.id));
+	raw.blockTime = 2;
 	assert.equal(
 		(await locatePayment({ ...e, amount: "18" }, "")).verdict,
 		"Mismatched",

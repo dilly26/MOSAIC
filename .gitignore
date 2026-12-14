@@ -14,3 +14,7 @@ web/.next/
 web/out/
 
 data-preview/
+data-local/
+
+*.mosaic-backup
+*.enc

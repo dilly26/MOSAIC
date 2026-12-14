@@ -1,4 +1,4 @@
-import { PublicPage } from "../components/public-page.jsx";
+import { PublicPage, WorkspaceLink } from "../components/public-page.jsx";
 
 export default function Homepage() {
 	return (
@@ -8,12 +8,12 @@ export default function Homepage() {
 					<p className="intro-slogan">Money works better together.</p>
 					<h1 id="welcome-heading">
 						Save for a goal, <span>split a bill</span> and{" "}
-						<span>see who paid.</span>
+						<span>track payments.</span>
 					</h1>
 					<div className="intro-actions">
-						<a className="intro-primary" href="/register">
+						<WorkspaceLink className="intro-primary" href="/register">
 							Create an account
-						</a>
+						</WorkspaceLink>
 						<a className="intro-secondary" href="/how-it-works">
 							See how it works
 						</a>
@@ -26,14 +26,6 @@ export default function Homepage() {
 							<img src="/mark.svg" alt="" />
 						</div>
 					</div>
-					<button
-						className="motion-toggle"
-						type="button"
-						hidden
-						aria-pressed="false"
-					>
-						Pause animation
-					</button>
 				</div>
 			</section>
 		</PublicPage>

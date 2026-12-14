@@ -12,6 +12,21 @@ release and launch roadmap.\
 
 # 0. How to execute this plan
 
+## 15 December 2026 handoff
+
+- [x] Verify the 131.72-second recording, prepare timed narration and subtitle cues and keep demo media outside the checkout.
+- [x] Resolve five lint warnings, test proxy address handling, and rerun the full gate with live reads after a clean install.
+- [x] Prepare the Oracle operator guide for private rehearsal and production checks.
+- [ ] Verify a funded devnet payment, then complete release review. Public hosting and video publishing are owner-managed.
+
+## 14 December 2026 review
+
+- [x] Check the 20 supplied links and separate optional tools from required product behavior.
+- [x] Verify read-only Viewer access, signed record exchange and repeat checks in Chrome.
+- [x] Check provider credit, distinct Solana pool links and historical pricing with live reads. Refresh the four README screenshots and record a local demo.
+- [x] Refresh the saved local workspace and check guide destinations with the existing Owner and Viewer accounts.
+- [ ] Verify a funded devnet transfer and receipt, complete release review and verify the hosted application before declaring launch.
+
 ## 0.1 Rules
 
 1.  Read `AGENTS.md`, this plan and `PROJECT_STATUS.md` before making
@@ -1844,3 +1859,20 @@ complete documentation and a verified release process.
 [x] Guide routing and local saved workspace. All six actions reached the expected login destination. Activity filtering, devnet reference lookup contracts and read-only treasury history passed local checks. See PROJECT_STATUS.md.
 
 [!] Funded devnet wallet round trip and production deployment remain unverified.
+
+[x] Local regression gate passed with 5 unit tests, 21 integration tests, 3 browser journeys and production build. See PROJECT_STATUS.md for scope and outstanding deployment checks.
+
+[x] Local guide and saved workspace on port 3003, recovery-code sign-in reset, member access suspension, exact split preview, wallet export and enhanced devnet validation. See PROJECT_STATUS.md for tests.
+[x] Local demo accounts and private sample group. Verified both roles through all six guide sections, exports and print action.
+[x] Signed-in owner shortcut from the guide to the devnet recipient field. Verified on port 3003 and in the isolated QR creation test.
+[x] Simplified signup and footer, added validation for new and reset passwords, and verified saved demo access after restart.
+[x] Review demo balances, approval guidance, duplicate Overview controls, treasury links, UTC daily prices and wallet switching. Automated regression and live read checks recorded in PROJECT_STATUS.md.
+[x] Consolidated payment forms and QR navigation passed the final Chrome run. Both roles and the live chart passed on the restarted local workspace.
+[x] Separate treasury holdings from the editable savings goal. Test custom goal entry, address scanning and payment QR review.
+[x] Verified denied-camera fallback, 360 px QR review and local account access after reload.
+[x] Simplified balance labels, group activity and guide language. Verified payer and recipient views in isolation and both settled accounts locally.
+[x] Verified optional goals, migration 006 and Received and Paid totals. Cleared the saved demo target and compared the previous ledger rows.
+[x] Replaced redundant status messages with expense totals and a filtered history link. Verified pending controls, mobile layouts and both saved demo accounts.
+[-] Manual security review. Local sensitive fields and small archives encrypted. Hosted settings and encrypted cloud volume remain unverified.
+[x] Local transaction-only Viewer role, authenticated PNG record checks and transfer-time verification. Isolated browser and provider tests passed.
+[-] Verify live market display, update walkthrough images and recheck the saved app. Public release and hosted verification remain open.

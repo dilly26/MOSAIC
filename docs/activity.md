@@ -1,5 +1,7 @@
 # Activity and reports
 
+Viewers see transactions only. They can filter history and check an original PNG. Administrative records, payment actions, legacy images, record downloads and exports are unavailable to this role. Members with other roles can open **Record ID** on an expense, settlement, approved contribution or confirmed test payment to download the file. Use **Scan receipt** in the same group to verify it. A manual record confirms what was entered, without proving an external transfer. Keep the original bytes intact when sharing.
+
 Open Activity in a private group to search names, notes, transaction signatures, addresses or references. Choose **Filter records** to narrow the list, then **Apply filters**. **Clear filters** restores all events.
 
 - Record type and expense category are exact matches. The person filter includes people who recorded entries, contributed money, participated in a split or made or received a settlement.

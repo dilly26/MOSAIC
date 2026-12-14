@@ -115,6 +115,17 @@ async function load<T>(path: string, schema: z.ZodType<T>, ttl = 300000) {
 		/* Missing or invalid data stays unavailable. */
 	}
 }
+const solHistory = () =>
+	load("coins/solana/market_chart?vs_currency=usd&days=7", history, 600000);
+export async function priceAtTransfer(at: number) {
+	const series = await solHistory();
+	const point = series?.value.prices.findLast(
+		([time]) => time <= at && at - time <= 3600000,
+	);
+	return point && series
+		? { at: point[0], usd: point[1], retrieved: series.at }
+		: undefined;
+}
 export async function market() {
 	const [current, series, liquidity] = await Promise.all([
 		load(
@@ -122,7 +133,7 @@ export async function market() {
 			prices,
 			60000,
 		),
-		load("coins/solana/market_chart?vs_currency=usd&days=7", history, 600000),
+		solHistory(),
 		load("onchain/networks/solana/tokens/" + usdc + "/pools", pools),
 	]);
 	return { current, series, liquidity };

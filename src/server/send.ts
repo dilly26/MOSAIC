@@ -10,6 +10,7 @@ import {
 	getTransactionEncoder,
 } from "@solana/kit";
 import { check, type Entry } from "../lib/money.ts";
+import { validRequest } from "./chain.ts";
 export function unsigned(
 	e: Entry,
 	sender: string,
@@ -17,8 +18,9 @@ export function unsigned(
 	height: bigint,
 ) {
 	check(
-		e.kind === "SOL request" &&
-			e.details.network === "devnet" &&
+		validRequest(e) &&
+			e.details.reference !== sender &&
+			sender !== "11111111111111111111111111111111" &&
 			e.details.recipient !== sender &&
 			Date.parse(e.details.expires) > Date.now(),
 		"Check the recipient or request expiry.",

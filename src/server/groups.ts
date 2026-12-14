@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { encode, decode } from "./storage.ts";
 import type { Transaction } from "@electric-sql/pglite";
 import { isAddress } from "@solana/kit";
 import { z } from "zod";
@@ -8,7 +10,7 @@ export type Group = {
 	id: string;
 	name: string;
 	currency: string;
-	goal: string;
+	goal: string | null;
 	due: string | null;
 	wallet: string;
 	archived: boolean;
@@ -17,20 +19,28 @@ export type Group = {
 const role = z.enum(["Viewer", "Member", "Treasurer"]);
 const title = z.string().trim().min(1).max(90);
 const date = z.iso.date();
+const optionalGoal = (value?: string) =>
+	value?.trim() ? String(units(value.trim())) : null;
 const wallet = z.string().refine((v) => !v || isAddress(v));
-export async function list(tx: Transaction, uid: string) {
-	return rows<Group>(
+export async function list(tx: Transaction, uid: string): Promise<Group[]> {
+	const groups = await rows<Group & { sealed: boolean }>(
 		tx,
-		"select g.*,g.due::text as due,role from groups g join members on g.id=gid where uid=$1 order by g.name",
+		"select g.*,g.due::text as due,role from groups g join members on g.id=gid where uid=$1 and not suspended order by g.name",
 		uid,
 	);
+	for (const group of groups)
+		if (group.sealed) {
+			group.name = decode(group.name, "name:" + group.id);
+			group.wallet = decode(group.wallet, "wallet:" + group.id);
+		}
+	return groups.sort((a, b) => a.name.localeCompare(b.name));
 }
 export async function workspace(tx: Transaction, uid: string, gid: string) {
 	const g = (await list(tx, uid)).find((group) => group.id === gid);
 	check(g, "Group unavailable.");
-	const members = await rows<User & { role: string }>(
+	const members = await rows<User & { role: string; suspended: boolean }>(
 		tx,
-		"select id,name,role from members join users on users.id=uid where gid=$1 order by uid",
+		"select id,name,role,suspended from members join users on users.id=uid where gid=$1 order by uid",
 		gid,
 	);
 	const events = await rows<Entry>(
@@ -38,6 +48,30 @@ export async function workspace(tx: Transaction, uid: string, gid: string) {
 		"select * from events where gid=$1 order by seq desc",
 		gid,
 	);
+	for (const event of events) {
+		if (event.details.encryptedPayload) {
+			const payload = z
+				.object({ note: z.string(), details: z.record(z.string(), z.string()) })
+				.parse(
+					JSON.parse(
+						decode(
+							event.details.encryptedPayload,
+							JSON.stringify([
+								gid,
+								event.id,
+								event.actor,
+								event.kind,
+								event.amount,
+								event.parent,
+								event.signature,
+							]),
+						),
+					),
+				);
+			event.note = payload.note;
+			event.details = payload.details;
+		}
+	}
 	const invites =
 		g.role === "Owner"
 			? await rows<{ id: string; role: string; expires: Date }>(
@@ -63,7 +97,6 @@ export async function act(
 	uid: string,
 	p: Record<string, string>,
 	verdict?: string,
-	image?: Buffer,
 ) {
 	const { action, id } = p;
 	let gid = p.gid;
@@ -75,34 +108,51 @@ export async function act(
 		parent: string | null = null,
 		signature: string | null = null,
 	) {
+		const eid = randomUUID();
+		const encryptedPayload = encode(
+			JSON.stringify({ note, details }),
+			JSON.stringify([gid, eid, uid, kind, String(n), parent, signature]),
+		);
 		return (
 			await rows<{ id: string }>(
 				tx,
-				"insert into events(gid,actor,kind,amount,note,details,parent,signature) values($1,$2,$3,$4,$5,$6,$7,$8) returning id",
+				"insert into events(gid,actor,kind,amount,note,details,parent,signature,id) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id",
 				gid,
 				uid,
 				kind,
 				String(n),
-				note,
-				JSON.stringify(details),
+				"",
+				JSON.stringify({
+					encryptedPayload,
+					reference: details.reference,
+					request: details.request,
+				}),
 				parent,
 				signature,
+				eid,
 			)
 		)[0].id;
 	}
 	if (action === "create") {
+		gid = randomUUID();
 		gid = (
 			await rows<Group>(
 				tx,
-				"insert into groups(name,currency,goal,due,wallet) values($1,$2,$3,$4,$5) returning id",
-				title.parse(p.name),
+				"insert into groups(name,currency,goal,due,wallet,id,sealed) values($1,$2,$3,$4,$5,$6,true) returning id",
+				encode(title.parse(p.name), "name:" + gid),
 				z.enum(["USD", "EUR", "INR", "GBP"]).parse(p.currency),
-				String(units(p.goal)),
-				p.due ? date.parse(p.due) : null,
-				wallet.parse(p.wallet ?? ""),
+				optionalGoal(p.goal),
+				p.goal?.trim() && p.due ? date.parse(p.due) : null,
+				encode(wallet.parse(p.wallet ?? ""), "wallet:" + gid),
+				gid,
 			)
 		)[0].id;
-		await rows(tx, "insert into members values($1,$2,'Owner')", gid, uid);
+		await rows(
+			tx,
+			"insert into members(gid,uid,role) values($1,$2,'Owner')",
+			gid,
+			uid,
+		);
 		await append("Group created");
 		return { gid };
 	}
@@ -116,7 +166,17 @@ export async function act(
 		)[0];
 		check(inv, "Invitation expired or unavailable.");
 		gid = inv.gid;
-		await rows(tx, "insert into members values($1,$2,$3)", gid, uid, inv.role);
+		const joined = await rows(
+			tx,
+			"insert into members(gid,uid,role) values($1,$2,$3) on conflict (gid,uid) do nothing returning uid",
+			gid,
+			uid,
+			inv.role,
+		);
+		check(
+			joined.length,
+			"You already belong to this group. Contact its owner for access.",
+		);
 		check(!(await workspace(tx, uid, gid)).g.archived);
 		await append("Joined", 0n, inv.role);
 		return { gid };
@@ -165,10 +225,34 @@ export async function act(
 			await rows(tx, "delete from invites where gid=$1 and id=$2", gid, id);
 			await append("Invitation revoked", 0n, id);
 			break;
+		case "suspend":
+		case "restore": {
+			check(owner);
+			const suspended = action === "suspend";
+			const member = members.find((m) => m.id === id);
+			check(
+				member && member.role !== "Owner" && member.suspended !== suspended,
+				"Access changed. Refresh and try again.",
+			);
+			await rows(
+				tx,
+				"update members set suspended=$1 where gid=$2 and uid=$3",
+				suspended,
+				gid,
+				id,
+			);
+			await append(
+				suspended ? "Access suspended" : "Access restored",
+				0n,
+				member.name,
+				{ member: id, role: member.role },
+			);
+			break;
+		}
 		case "role": {
 			check(owner);
 			const m = members.find((m) => m.id === id && m.role !== "Owner");
-			check(m);
+			check(m && !m.suspended);
 			await rows(
 				tx,
 				"update members set role=$1 where gid=$2 and uid=$3",
@@ -183,17 +267,17 @@ export async function act(
 			check(owner);
 			await rows(
 				tx,
-				"update groups set name=$1,goal=$2,due=$3,wallet=$4 where id=$5",
-				title.parse(p.name),
-				String(units(p.goal)),
-				p.due ? date.parse(p.due) : null,
-				wallet.parse(p.wallet),
+				"update groups set name=$1,goal=$2,due=$3,wallet=$4,sealed=true where id=$5",
+				encode(title.parse(p.name), "name:" + gid),
+				optionalGoal(p.goal),
+				p.goal?.trim() && p.due ? date.parse(p.due) : null,
+				encode(wallet.parse(p.wallet), "wallet:" + gid),
 				gid,
 			);
 			await append("Group updated", 0n, p.name, {
-				goal: p.goal,
+				goal: p.goal?.trim() || "",
 				wallet: p.wallet,
-				due: p.due,
+				due: p.goal?.trim() ? p.due || "" : "",
 			});
 			break;
 		case "archive":
@@ -287,28 +371,22 @@ export async function act(
 		}
 		case "expense": {
 			const n = units(p.amount);
+			const selected = members.filter((m) => p[`use${m.id}`]);
+			check(
+				selected.every((m) => !m.suspended),
+				"Group access changed. Refresh and choose who shares this expense.",
+			);
 			const shares = split(
 				n,
 				p.mode,
-				Object.fromEntries(
-					members.filter((m) => p["use" + m.id]).map((m) => [m.id, p[m.id]]),
-				),
+				Object.fromEntries(selected.map((m) => [m.id, p[m.id]])),
 			);
-			const event = await append("Expense", n, title.parse(p.note), {
-				receipt: image ? "yes" : "no",
+			await append("Expense", n, title.parse(p.note), {
 				category: title.parse(p.category),
 				date: date.parse(p.date),
 				mode: p.mode,
 				...shares,
 			});
-			if (image)
-				await rows(
-					tx,
-					"insert into receipts values($1,$2,$3)",
-					gid,
-					event,
-					image,
-				);
 			break;
 		}
 		case "settle": {

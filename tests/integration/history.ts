@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { getBase58Decoder } from "@solana/kit";
 import { devnet, mainnet, reference } from "../../src/server/chain.ts";
-import { historyPanel } from "../../src/server/history.ts";
+import { historyCsv, historyPanel } from "../../src/server/history.ts";
 
 function fixture(t: TestContext, lookup: (method: string) => unknown) {
 	return t.mock.method(
@@ -81,15 +81,69 @@ test("partial history preserves failed status without inventing an amount or tim
 				? [{ ...row, blockTime: null, err: { failure: 1 } }]
 				: null,
 	);
-	const html = await historyPanel(reference());
+	const wallet = reference();
+	const html = await historyPanel(wallet, "group");
 	assert.match(html, /Failed · Finalized/);
 	assert.match(html, /Change unavailable/);
 	assert.match(html, /Time unavailable/);
+	assert.match(html, /Net change · Unavailable/);
+	const csv = await historyCsv(
+		wallet,
+		html.match(/snapshot=([a-f0-9-]+)/)?.[1] ?? null,
+	);
+	assert.match(csv, /"Unavailable","12","Finalized","Failed","Unavailable"/);
 });
 test("invalid signatures never produce links and empty history stays separate from provider errors", async (t) => {
 	let rows: unknown[] = [{ ...row, signature: '"><script>' }];
 	fixture(t, (method) => (method === "getGenesisHash" ? mainnet : rows));
 	assert.match(await historyPanel(reference()), /history unavailable/);
 	rows = [];
-	assert.match(await historyPanel(reference()), /No finalized/);
+	const empty = await historyPanel(reference(), "group");
+	assert.match(empty, /No finalized/);
+	assert.doesNotMatch(empty, /Download wallet CSV|Net change/);
+});
+
+test("Wallet export preserves displayed net SOL, failed transaction costs and snapshot boundaries", async (t) => {
+	const wallet = reference();
+	const other = getBase58Decoder().decode(new Uint8Array(64).fill(7));
+	const failure = { instruction: 1 };
+	let request = 0;
+	const stub = fixture(t, (method) => {
+		if (method === "getGenesisHash") return mainnet;
+		if (method === "getSignaturesForAddress")
+			return [row, { ...row, signature: other, err: failure }];
+		const failed = request++ === 1;
+		return {
+			slot: 12,
+			transaction: {
+				signatures: [failed ? other : signature],
+				message: { accountKeys: [{ pubkey: wallet }] },
+			},
+			meta: {
+				err: failed ? failure : null,
+				preBalances: ["9007199254740993"],
+				postBalances: [failed ? "9007199254740990" : "9007199254740995"],
+			},
+		};
+	});
+	const html = await historyPanel(wallet, "group");
+	assert.match(html, /Net change · -0\.000000001 SOL/);
+	const id =
+		html.match(/\/g\/group\/wallet\.csv\?snapshot=([a-f0-9-]+)/)?.[1] ?? null;
+	assert.ok(id);
+	const csv = await historyCsv(wallet, id);
+	assert.equal(csv.split("\r\n").length, 3);
+	assert.ok(csv.includes(`"Solana mainnet","${wallet}"`));
+	assert.ok(
+		csv.includes(
+			`"Finalized","Success","0.000000002","${signature}","https://explorer.solana.com/tx/${signature}"`,
+		),
+	);
+	assert.ok(csv.includes(`"Finalized","Failed","-0.000000003","${other}"`));
+	await assert.rejects(historyCsv(reference(), id), /Refresh Treasury/);
+	await assert.rejects(historyCsv(wallet, null), /Refresh Treasury/);
+	const now = Date.now();
+	t.mock.method(Date, "now", () => now + 16 * 60_000);
+	await assert.rejects(historyCsv(wallet, id), /Refresh Treasury/);
+	assert.equal(stub.mock.callCount(), 4);
 });

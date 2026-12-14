@@ -1,3 +1,9 @@
+export const recordKinds = [
+	"Approved",
+	"Settlement",
+	"Expense",
+	"Payment confirmed",
+];
 export class InputError extends Error {}
 export function check(
 	ok: unknown,

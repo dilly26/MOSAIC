@@ -10,6 +10,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@solana/kit": "^8.6.0",
     "@wallet-standard/app": "^1.1.1",
+    "jsqr": "1.4.0",
     "lucide": "^1.91.0",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.6",
@@ -29,6 +30,8 @@
     "yaml": "^2.9.1"
   },
   "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "local": "node --env-file-if-exists=.env scripts/local.mjs",
     "workspace": "node --env-file-if-exists=.env scripts/workspace.mjs",
     "dev": "node --env-file-if-exists=.env scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env src/server/main.ts",

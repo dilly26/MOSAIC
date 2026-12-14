@@ -1,7 +1,5 @@
 name: Verify release tag
-on:
-  push:
-    tags: ['v*.*.*']
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:

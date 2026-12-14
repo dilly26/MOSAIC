@@ -11,14 +11,35 @@ export const reference = () => getBase58Decoder().decode(randomBytes(32));
 export const devnet = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 export const mainnet = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 export const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-export const uri = (e: Entry) =>
-	"solana:" +
-	e.details.recipient +
-	"?amount=" +
-	decimal(BigInt(e.amount), 9) +
-	"&reference=" +
-	e.details.reference +
-	"&label=MOSAIC%20Devnet&message=Devnet%20test%20only";
+const systemProgram = "11111111111111111111111111111111";
+const maxU64 = 18446744073709551615n;
+export function validRequest(e: Entry) {
+	const d = e.details;
+	return (
+		e.kind === "SOL request" &&
+		d.network === "devnet" &&
+		d.mint === "native" &&
+		d.decimals === "9" &&
+		isAddress(d.recipient) &&
+		isAddress(d.reference) &&
+		new Set([d.recipient, d.reference, systemProgram]).size === 3 &&
+		/^[1-9]\d{0,19}$/.test(e.amount) &&
+		BigInt(e.amount) <= maxU64 &&
+		Date.parse(d.expires) > e.created.getTime()
+	);
+}
+export function uri(e: Entry) {
+	check(validRequest(e), "Invalid SOL request.");
+	return (
+		"solana:" +
+		e.details.recipient +
+		"?amount=" +
+		decimal(BigInt(e.amount), 9) +
+		"&reference=" +
+		e.details.reference +
+		"&label=MOSAIC%20Devnet&message=Devnet%20test%20only"
+	);
+}
 const endpoints = [
 	process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
 	process.env.MAINNET_RPC_URL || "https://api.mainnet-beta.solana.com",
@@ -41,6 +62,7 @@ export async function rpc(
 		.object({
 			id: z.literal(1),
 			jsonrpc: z.literal("2.0"),
+			error: z.never().optional(),
 			result: z.unknown(),
 		})
 		.parse(
@@ -52,8 +74,9 @@ export async function rpc(
 	return data.result;
 }
 export const amount = z
-	.union([z.int().nonnegative(), z.string().regex(/^\d+$/)])
-	.transform((v) => BigInt(v));
+	.union([z.int().nonnegative(), z.string().regex(/^\d{1,20}$/)])
+	.transform((v) => BigInt(v))
+	.refine((n) => n <= maxU64);
 const txSchema = z.object({
 	blockTime: z.int().nullable(),
 	meta: z.object({
@@ -69,8 +92,9 @@ const txSchema = z.object({
 		signatures: z.array(z.string()),
 		message: z.object({
 			header: z.object({
-				numRequiredSignatures: z.int(),
-				numReadonlyUnsignedAccounts: z.int(),
+				numRequiredSignatures: z.int().positive(),
+				numReadonlySignedAccounts: z.int().nonnegative(),
+				numReadonlyUnsignedAccounts: z.int().nonnegative(),
 			}),
 			accountKeys: z.array(z.string()),
 			instructions: z.array(
@@ -86,8 +110,11 @@ const txSchema = z.object({
 export function verify(raw: unknown, genesis: unknown, e: Entry, sig: string) {
 	if (genesis !== devnet || e.details.network !== "devnet")
 		return "Wrong network";
+	if (!validRequest(e)) return "Mismatched";
 	if (raw === null) return "Pending";
-	const { blockTime, meta, transaction: t } = txSchema.parse(raw);
+	const parsed = txSchema.safeParse(raw);
+	if (!parsed.success) return "Mismatched";
+	const { blockTime, meta, transaction: t } = parsed.data;
 	if (meta.err !== null) return "Failed";
 	if (blockTime === null) return "Pending";
 	if (
@@ -98,12 +125,19 @@ export function verify(raw: unknown, genesis: unknown, e: Entry, sig: string) {
 	const m = t.message,
 		k = m.accountKeys,
 		ix = m.instructions.at(-1);
+	const writableSigners =
+		m.header.numRequiredSignatures - m.header.numReadonlySignedAccounts;
+	const readonlyStart = k.length - m.header.numReadonlyUnsignedAccounts;
 	if (
 		!ix ||
 		t.signatures[0] !== sig ||
-		!isSignature(sig) ||
-		e.details.mint !== "native" ||
-		e.details.decimals !== "9" ||
+		t.signatures.length !== m.header.numRequiredSignatures ||
+		!t.signatures.every(isSignature) ||
+		!k.every(isAddress) ||
+		meta.preBalances.length !== k.length ||
+		meta.postBalances.length !== k.length ||
+		writableSigners < 1 ||
+		readonlyStart <= m.header.numRequiredSignatures ||
 		meta.innerInstructions?.length ||
 		meta.loadedAddresses?.readonly.length ||
 		meta.loadedAddresses?.writable.length ||
@@ -114,7 +148,9 @@ export function verify(raw: unknown, genesis: unknown, e: Entry, sig: string) {
 				(i) =>
 					k[i.programIdIndex] !== "ComputeBudget111111111111111111111111111111",
 			) ||
-		k[ix.programIdIndex] !== "11111111111111111111111111111111" ||
+		k[ix.programIdIndex] !== systemProgram ||
+		ix.programIdIndex < readonlyStart ||
+		!/^[1-9A-HJ-NP-Za-km-z]{12,17}$/.test(ix.data) ||
 		ix.accounts.length !== 3
 	)
 		return "Mismatched";
@@ -122,10 +158,10 @@ export function verify(raw: unknown, genesis: unknown, e: Entry, sig: string) {
 	const bytes = Buffer.from(getBase58Encoder().encode(ix.data));
 	const n = BigInt(e.amount);
 	return from >= 0 &&
-		from < m.header.numRequiredSignatures &&
+		from < writableSigners &&
 		to >= m.header.numRequiredSignatures &&
-		to < k.length - m.header.numReadonlyUnsignedAccounts &&
-		ref >= k.length - m.header.numReadonlyUnsignedAccounts &&
+		to < readonlyStart &&
+		ref >= readonlyStart &&
 		k[to] === e.details.recipient &&
 		k[ref] === e.details.reference &&
 		to !== ref &&
@@ -136,22 +172,37 @@ export function verify(raw: unknown, genesis: unknown, e: Entry, sig: string) {
 		? "Payment confirmed"
 		: "Mismatched";
 }
-export async function verifyRemote(e: Entry, sig: string) {
+async function remoteTransfer(e: Entry, sig: string) {
 	check(isSignature(sig), "Enter the full transaction signature.");
 	const genesis = await rpc(false, "getGenesisHash");
-	return verify(
-		await rpc(false, "getTransaction", [
-			sig,
-			{
-				encoding: "json",
-				commitment: "finalized",
-				maxSupportedTransactionVersion: 0,
-			},
-		]),
-		genesis,
-		e,
+	const raw = await rpc(false, "getTransaction", [
 		sig,
+		{
+			encoding: "json",
+			commitment: "finalized",
+			maxSupportedTransactionVersion: 0,
+		},
+	]);
+	return { raw, verdict: verify(raw, genesis, e, sig) };
+}
+export async function verifyRemote(e: Entry, sig: string) {
+	return (await remoteTransfer(e, sig)).verdict;
+}
+export async function transferEvidence(request: Entry, sig: string) {
+	const { raw, verdict } = await remoteTransfer(request, sig);
+	check(
+		verdict === "Payment confirmed",
+		"Solana could not confirm this transfer.",
 	);
+	const { blockTime, transaction } = txSchema.parse(raw);
+	const message = transaction.message;
+	const transfer = message.instructions.at(-1);
+	check(blockTime && transfer);
+	return {
+		at: blockTime * 1000,
+		sender: message.accountKeys[transfer.accounts[0]],
+		recipient: message.accountKeys[transfer.accounts[1]],
+	};
 }
 export async function latest() {
 	check((await rpc(false, "getGenesisHash")) === devnet, "Wrong network");
@@ -214,13 +265,9 @@ export async function holdings(wallet: string, main: boolean) {
 }
 
 export async function locatePayment(e: Entry, manual: string) {
+	check(validRequest(e), "Invalid SOL request.");
 	if (manual)
 		return { signature: manual, verdict: await verifyRemote(e, manual) };
-	check(
-		e.kind === "SOL request" &&
-			e.details.network === "devnet" &&
-			isAddress(e.details.reference),
-	);
 	check((await rpc(false, "getGenesisHash")) === devnet, "Wrong network");
 	const rows = z
 		.array(
