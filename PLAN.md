@@ -14,6 +14,8 @@ release and launch roadmap.\
 
 ## 15 December 2026 handoff
 
+- [x] Publish the tested development revision 6cd42e5 to GitHub main without demo media and verify the remote commit.
+
 - [x] Verify the 131.72-second recording, prepare timed narration and subtitle cues and keep demo media outside the checkout.
 - [x] Resolve five lint warnings, test proxy address handling, and rerun the full gate with live reads after a clean install.
 - [x] Prepare the Oracle operator guide for private rehearsal and production checks.

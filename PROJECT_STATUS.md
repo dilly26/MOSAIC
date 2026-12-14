@@ -4,6 +4,8 @@ Updated 15 December 2026 · Windows x64 · main · development snapshot on GitHu
 **In progress. Release blocked.** Production deployment and release remain open. The original intake template is preserved below for reference only. This register supersedes its default values.
 
 ## 15 December 2026 verification
+Published [development revision 6cd42e5](https://github.com/dilly26/MOSAIC/commit/6cd42e5116578e792ce05583de9b4bd48fc050172ca1412267905845450b07e5) to main. GitHub reported the same full commit as the local checkout. All 115 source archive entries matched the working files before publication. The videos, narration, captions, credentials and local databases were excluded. This update supersedes the earlier pre-push status below. Public hosting and funded devnet verification remain open.
+
 The fresh source copy passed npm ci and the live-read gate. File hashes matched the working sources before this documentation update. The gate checked 115 files, lint and formatting on 43 files, strict types, 7 unit tests, 29 integration tests, the production build and 4 Chrome tests. The five lint warnings were resolved. There were 95 informational suggestions. The live script reported two assets, 169 observations, 20 pools and successful mainnet and devnet reads. npm audit reported zero known vulnerabilities.
 
 Added a production-only trusted proxy option and tested direct, trusted, malformed and multiple addresses. The Oracle deployment guide is ready for private rehearsal. The host, container and public URL remain unverified. An isolated request for 0.001 devnet SOL and a genesis check succeeded. The free RPC faucet returned HTTP 410. No transfer was signed or credited. A funded devnet wallet test remains required.
