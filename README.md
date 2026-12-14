@@ -14,7 +14,7 @@ npm ci
 npm run local
 ```
 
-Open http://127.0.0.1:3003/how-it-works and keep the terminal open. This workspace uses data-local. Open Account to save a one-time recovery code. See [storage and key management](docs/deployment.md) before backing up data.
+Open http://127.0.0.1:3003/how-it-works and keep the terminal open. This workspace uses data-local. Open Account to save a one-time recovery code.
 
 ## How CoinGecko API is used
 Treasury values supported SOL and USDC balances in USD, shows how SOL moved between timestamped samples and lists separate pool reserves. Missing or stale prices never become a zero balance. A verified devnet receipt can show the last available SOL market observation within the hour before the transfer. That price is for context only. [Data provided by Coingecko](https://www.coingecko.com/) · [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com/).
@@ -50,17 +50,15 @@ Use `npm.cmd run workspace` in PowerShell after installing dependencies. Open ht
 
 Owners can add a public Solana mainnet address in Settings for balance and transaction monitoring. Check devnet SOL payments under Contributions. Use [Activity](docs/activity.md) for filtered exports.
 
-Alternatively `npm run dev` uses http://localhost:3000 by default and a separate data directory. Stop with Ctrl+C and restart after source changes. See [deployment](docs/deployment.md) for production builds and required secrets.
+Alternatively `npm run dev` uses http://localhost:3000 by default and a separate data directory. Stop with Ctrl+C and restart after source changes.
 
 Choose **Sign up** in the header to create an account, then create a private group and set its goal. To try sharing, create two accounts in separate browser profiles. In Settings create a single-use invitation and enter it on the second account’s group page. Have one account report a payment and a different owner or treasurer approve it. Expenses are paid personally and reconciled separately.
 
 The server creates a local PostgreSQL data directory at first start. Use only one process per volume. To create the local configuration, copy [.env.example](.env.example) to `.env` once. In PowerShell use `Copy-Item .env.example .env`. The local file is ignored by Git. The default public market endpoints require no credentials when accessible. COINGECKO_API_KEY selects Pro access. Never put secrets in browser code.
 
 ## Check changes
-For a hosted installation, follow the [Oracle Cloud deployment and rollback guide](docs/oracle-launch.md).
-
 Install Chrome on Windows or run `npx playwright install --with-deps chromium` on Linux. Use `npm run gate` and `npm audit --audit-level=moderate`. Run `node --env-file-if-exists=.env scripts/live.mjs` for read-only provider checks. No real payment is initiated.
 
-See [architecture](docs/architecture.md), [data model](docs/database-schema.md), [market data](docs/coingecko-integration.md), [payments](docs/solana-payments.md), [verification](docs/payment-verification.md), [treasury](docs/treasury-methodology.md), [privacy](docs/privacy.md), [security](docs/security.md), [tests](docs/testing.md), [deployment](docs/deployment.md) and [limitations](docs/known-limitations.md).
+See [architecture](docs/architecture.md), [data model](docs/database-schema.md), [market data](docs/coingecko-integration.md), [payments](docs/solana-payments.md), [verification](docs/payment-verification.md), [treasury](docs/treasury-methodology.md), [privacy](docs/privacy.md), [security](docs/security.md), [tests](docs/testing.md) and [limitations](docs/known-limitations.md).
 
 No project licence has been selected.
