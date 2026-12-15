@@ -18,7 +18,9 @@ Split a trip bill, see who has paid and check a receipt before counting it twice
 
 ## Try it with friends
 
-1. [Create an account](https://132.226.187.41/register) or [log in](https://132.226.187.41/login). Start a private group and set an optional savings goal.
+[Create your own account](https://132.226.187.41/register) with a username and password. No email or wallet is required. If you already have an account, [log in](https://132.226.187.41/login) to open **My groups**. Use your own account for private groups.
+
+1. Under **New group**, enter a name and choose a currency. Add a savings goal if you like, then select **Create group**.
 2. Invite a friend from **Settings**. In **Expenses**, split a bill equally, by amount or by percentage.
 3. Open **Activity** and expand **Record ID** to download a signed receipt. Another group member can use **Scan receipt** to check the file.
 
