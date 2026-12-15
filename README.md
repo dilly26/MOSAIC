@@ -1,15 +1,21 @@
 # MOSAIC
 
-Money works better together.
+[Open MOSAIC](https://132.226.187.41/) · [Watch the 2:12 demo](https://youtu.be/Wud0SoY_rBw) · [How it works](https://132.226.187.41/how-it-works) · [Create an account](https://132.226.187.41/register) · [Log in](https://132.226.187.41/login)
 
 Track a shared trip, household or club budget. Invite people to a private group, split expenses and check a shared payment record before counting it twice.
 
-**Development build.** Devnet SOL is for testing only. A group’s goal counts only approved off-chain contributions. Mainnet treasury balances are read-only. MOSAIC does not store wallet keys or move funds on your behalf.
+**Payment limits.** Devnet SOL is for testing only. A group’s goal counts only approved off-chain contributions. Mainnet treasury balances are read-only. MOSAIC does not store wallet keys or move funds on your behalf.
 
-## Start here
+## Try the live app
+
+Create a private group for a trip, set a savings goal and record a shared expense. Open Activity to download the signed record. To check a file or review a contribution with another person, create a single-use invitation in Settings. The hosted app starts with your own group. For a populated example, follow the two-account demo below.
+
+## Run locally
 Use Node 26.13.1 and npm. In a clean checkout run the following commands. In Windows PowerShell use `npm.cmd` if script execution is restricted.
 
 ```sh
+git clone https://github.com/dilly26/MOSAIC.git
+cd MOSAIC
 npm ci
 npm run local
 ```
@@ -22,11 +28,11 @@ Treasury values supported SOL and USDC balances in USD, shows how SOL moved betw
 ## How Solana is used
 The mainnet wallet is read-only. Test payments use native SOL on devnet with a unique request reference. The server checks the finalized transfer, exact amount, destination, reference and time window. A wallet response alone cannot credit the group. See [payment checks](docs/payment-verification.md).
 
-## December 2026 additions
+## Built since 1 December 2026
 The saved workspace adds guided navigation, optional savings goals, QR scanning and a receipt checker. In Activity, expand **Record ID** to download an original PNG. Another member can use **Scan receipt** to check it against the same group. Manual expense, settlement and contribution records do not establish a bank transfer. A Viewer can review transactions and check files without creating payments or exporting the ledger.
 
 ## Quick walkthrough
-1. Open the sample trip and compare approved contributions with expenses.
+1. After running the local demo below, open the sample trip and compare approved contributions with expenses.
 2. Review a pending report, expand an expense breakdown and open its record in Activity.
 3. Download the signed file and check it from the second account. Then explore Treasury and the devnet request form without sending funds.
 
