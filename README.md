@@ -51,7 +51,3 @@ In a second terminal, run `npm run demo` once from the MOSAIC folder. Open `.env
 | Member | `MEMBER_USERNAME` | `MEMBER_PASSWORD` |
 
 Sign in as the owner in one window and the member in a private window. Report a contribution as the member, then review it as the owner. These logins work only on your computer. Keep `.env.demo` private.
-
-## Added since 1 December 2026
-
-The shared workspace added guided setup, optional savings goals, QR payment requests and signed receipt verification.
